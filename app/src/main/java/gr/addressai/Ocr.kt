@@ -1,0 +1,60 @@
+package gr.addressai
+
+import android.content.Context
+import android.graphics.*
+import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
+import com.googlecode.tesseract.android.TessBaseAPI
+import java.io.File
+
+/** On-device OCR. The image never leaves the phone. */
+object Ocr {
+    fun read(context: Context, uri: Uri): Pair<String, Int> {
+        val bitmap = load(context, uri)
+        val tess = TessBaseAPI()
+        try {
+            val dir = File(context.filesDir, "tessdata").apply { mkdirs() }
+            for (name in listOf("ell.traineddata", "eng.traineddata")) {
+                val out = File(dir, name)
+                if (!out.exists()) {
+                    val part = File(dir, "$name.part")
+                    context.assets.open("tessdata/$name").use { i -> part.outputStream().use { i.copyTo(it) } }
+                    check(part.renameTo(out))
+                }
+            }
+            check(tess.init(context.filesDir.absolutePath, "ell+eng")) { "OCR init failed" }
+            tess.setImage(bitmap)
+            val text = tess.getUTF8Text().orEmpty().trim()
+            return text to tess.meanConfidence()
+        } finally {
+            tess.recycle()
+            bitmap.recycle()
+        }
+    }
+
+    /** Downscale, apply camera rotation, grayscale with more contrast. */
+    private fun load(context: Context, uri: Uri): Bitmap {
+        fun open() = requireNotNull(context.contentResolver.openInputStream(uri))
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open().use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2600) sample *= 2
+        val source = open().use {
+            requireNotNull(BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }))
+        }
+        val degrees = open().use { ExifInterface(it).rotationDegrees }
+        val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height,
+            Matrix().apply { postRotate(degrees.toFloat()) }, true)
+        val result = Bitmap.createBitmap(rotated.width, rotated.height, Bitmap.Config.ARGB_8888)
+        val contrast = 1.4f
+        val shift = 128f * (1 - contrast)
+        val matrix = ColorMatrix().apply { setSaturation(0f) }
+        matrix.postConcat(ColorMatrix(floatArrayOf(
+            contrast, 0f, 0f, 0f, shift, 0f, contrast, 0f, 0f, shift,
+            0f, 0f, contrast, 0f, shift, 0f, 0f, 0f, 1f, 0f)))
+        Canvas(result).drawBitmap(rotated, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) })
+        if (rotated !== source) source.recycle()
+        rotated.recycle()
+        return result
+    }
+}

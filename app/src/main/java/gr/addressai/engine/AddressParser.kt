@@ -1,0 +1,146 @@
+package gr.addressai.engine
+
+enum class Warning { NO_STREET, NO_NUMBER, NO_AREA_NO_POSTAL, POSTAL_AREA_CONFLICT, OCR_CORRECTED, SPELLING_GUESS, AMBIGUOUS_K, MANY_NUMBERS }
+
+data class ParsedAddress(
+    val street: String? = null,
+    val number: String? = null,
+    val postalCode: String? = null,
+    val area: String? = null,
+    val warnings: Set<Warning> = emptySet(),
+    /** 0..100: how well the TEXT was understood. It says nothing about the map. */
+    val confidence: Int = 0
+) {
+    /** Only address parts. Names and phone numbers are never included. */
+    fun query(): String = listOfNotNull(
+        listOfNotNull(street, number).joinToString(" ").ifBlank { null },
+        listOfNotNull(postalCode, area).joinToString(" ").ifBlank { null },
+        "Ελλάδα"
+    ).joinToString(", ")
+}
+
+object AddressParser {
+    private const val END = "(?![A-ZΑ-Ω])"
+    private const val START = "(?<![A-ZΑ-Ω0-9])"
+    private fun abbr(pattern: String) = Regex("$START(?:$pattern)$END\\.?")
+
+    private val phoneLabel = Regex("$START(ΤΗΛ|ΚΙΝ|TEL)$END\\.?\\s*:?[\\d +\\-]{6,}")
+    private val phone = Regex("(?<!\\d)(\\+30\\s?)?(69|2\\d)\\d{2}[ \\-]?\\d{3}[ \\-]?\\d{3}(?!\\d)")
+    private val noiseLine = abbr("ΟΡΟΦΟΣ|ΟΡ\\.|ΚΟΥΔΟΥΝΙ|ΥΠΟΨΗ|ΠΑΡΑΛΗΠΤΗΣ|ΟΝΟΜΑ|ΚΟΣ|ΚΑ\\.")
+    private val postalRegex = Regex("(?<!\\d)([1-8]\\d{2})[ ]?(\\d{2})(?!\\d)")
+    private val postalLabel = abbr("Τ\\.\\s?Κ|ΤΚ|T\\.\\s?K|TK")
+    private val addressLabel = abbr("ΔΙΕΥΘΥΝΣΗ|ΔΙΕΥΘ|Δ/ΝΣΗ|ΠΕΡΙΟΧΗ|ΠΕΡ\\.|ΔΗΜΟΣ|ΔΗΜΟΥ")
+    private val streetMarker = abbr("ΟΔΟΣ|ΟΔΟΥ|ΟΔ")
+    private val numberLabel = abbr("ΑΡΙΘΜΟΣ|ΑΡΙΘΜ|ΑΡΙΘ|ΑΡ|NO")
+    private val numberToken = Regex("\\d{1,4}([Α-ΩA-Z])?([-/]\\d{1,4}[Α-ΩA-Z]?)?")
+
+    private fun expand(line: String): String {
+        var s = line
+        s = s.replace(abbr("ΛΕΩΦΟΡΟΣ|ΛΕΩΦ|Λ\\."), " ΛΕΩΦΟΡΟΣ ")
+        s = s.replace(abbr("ΠΛΑΤΕΙΑ|ΠΛ\\."), " ΠΛΑΤΕΙΑ ")
+        s = s.replace(abbr("ΣΤ\\."), " ΣΤΑΘΜΟΣ ")
+        return s
+    }
+
+    fun parse(raw: String): ParsedAddress {
+        val warnings = mutableSetOf<Warning>()
+        var text = GreekText.normalize(raw)
+        text = text.replace(phoneLabel, " ").replace(phone, " ")
+
+        // OCR clean-up, token by token
+        text = text.lines().joinToString("\n") { line ->
+            line.split(Regex("\\s+")).joinToString(" ") { token ->
+                val fixed = GreekText.fixDigits(GreekText.fixLookAlikes(token))
+                if (fixed != token) warnings += Warning.OCR_CORRECTED
+                fixed
+            }
+        }
+        text = text.replace(postalLabel, "\n")
+
+        var postal: String? = null
+        postalRegex.find(text)?.let {
+            postal = it.groupValues[1] + it.groupValues[2]
+            text = text.removeRange(it.range).let { t -> t.substring(0, it.range.first) + "\n" + t.substring(it.range.first) }
+        }
+
+        val segments = text.split(Regex("[\\n,;]+"))
+            .filterNot { noiseLine.containsMatchIn(it) }
+            .map { expand(it.replace(addressLabel, " ")).replace(Regex("[:]"), " ").replace(Regex("\\s+"), " ").trim(' ', '.', '-') }
+            .filter { it.isNotBlank() }
+            .toMutableList()
+
+        // Area: a whole segment, or the last words of a segment
+        var area: Area? = null
+        for (i in segments.indices.reversed()) {
+            if (area != null) break
+            if (streetMarker.containsMatchIn(segments[i])) continue
+            val words = segments[i].split(" ")
+            for (n in minOf(3, words.size) downTo 1) {
+                val tail = words.takeLast(n).joinToString(" ")
+                val found = Areas.find(tail.replace(Regex("^Κ\\. ?"), "ΚΑΤΩ ")) ?: continue
+                // "ΑΘΗΝΑΣ 12" style street names are not areas
+                val rest = words.dropLast(n).joinToString(" ")
+                if (rest.endsWith("ΛΕΩΦΟΡΟΣ") || rest.endsWith("ΠΛΑΤΕΙΑ")) continue
+                area = found.first
+                if (found.second) warnings += Warning.SPELLING_GUESS
+                segments[i] = rest
+                break
+            }
+        }
+        segments.removeAll { it.isBlank() }
+
+        // Street segment: marked one first, then one with letters and a number, then any with letters
+        fun hasLetters(s: String) = s.replace(numberLabel, "").count { it.isLetter() } >= 3
+        val index = segments.indexOfFirst { streetMarker.containsMatchIn(it) }.takeIf { it >= 0 }
+            ?: segments.indexOfFirst { it.contains("ΛΕΩΦΟΡΟΣ") || it.contains("ΠΛΑΤΕΙΑ") }.takeIf { it >= 0 }
+            ?: segments.indexOfFirst { hasLetters(it) && it.any(Char::isDigit) }.takeIf { it >= 0 }
+            ?: segments.indexOfFirst { hasLetters(it) }
+
+        var street: String? = null
+        var number: String? = null
+        if (index >= 0) {
+            var s = segments[index]
+            val marker = streetMarker.find(s)
+            if (marker != null) s = s.substring(marker.range.last + 1)
+            val labelled = Regex("${numberLabel.pattern}\\s*(${numberToken.pattern})").find(s)
+            if (labelled != null) {
+                number = labelled.groupValues[1]
+                s = s.removeRange(labelled.range)
+            }
+            s = s.replace(numberLabel, " ")
+            val words = s.split(" ").filter { it.isNotBlank() }.toMutableList()
+            val numbers = words.filter { numberToken.matches(it) }
+            if (number == null && numbers.isNotEmpty()) {
+                number = numbers.last()
+                if (numbers.size > 1) warnings += Warning.MANY_NUMBERS
+            }
+            words.removeAll { numberToken.matches(it) }
+            // number written on its own line
+            if (number == null) {
+                number = segments.getOrNull(index + 1)?.replace(numberLabel, "")?.trim()?.takeIf { numberToken.matches(it) }
+            }
+            street = words.joinToString(" ").trim(' ', '.', '-').ifBlank { null }
+        }
+        if (street != null && Regex("(^| )Κ\\.").containsMatchIn(street!!)) warnings += Warning.AMBIGUOUS_K
+
+        if (street == null) warnings += Warning.NO_STREET
+        if (number == null) warnings += Warning.NO_NUMBER
+        if (postal == null && area == null) warnings += Warning.NO_AREA_NO_POSTAL
+        val p = postal
+        val a = area
+        if (p != null && a != null && a.postalPrefixes.isNotEmpty() && a.postalPrefixes.none { p.startsWith(it) })
+            warnings += Warning.POSTAL_AREA_CONFLICT
+
+        var score = 0
+        if (street != null) score += 40
+        if (number != null) score += 25
+        if (postal != null) score += 20
+        if (area != null) score += 15
+        if (Warning.OCR_CORRECTED in warnings) score -= 5
+        if (Warning.SPELLING_GUESS in warnings) score -= 10
+        if (Warning.AMBIGUOUS_K in warnings) score -= 10
+        if (Warning.MANY_NUMBERS in warnings) score -= 15
+        if (Warning.POSTAL_AREA_CONFLICT in warnings) score -= 30
+        return ParsedAddress(street, number, postal, area?.name, warnings, score.coerceIn(0, 100))
+    }
+}

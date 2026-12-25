@@ -1,0 +1,84 @@
+package gr.addressai
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.*
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import gr.addressai.engine.*
+import kotlinx.coroutines.*
+
+enum class Screen { HOME, INPUT, RESULT, MAP, HISTORY, SETTINGS }
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val geo = Geo(app)
+    val dao = Db.create(app).records()
+
+    var screen by mutableStateOf(Screen.HOME)
+    var text by mutableStateOf("")
+    var ocrConfidence by mutableStateOf<Int?>(null)
+    var busy by mutableStateOf(false); private set
+    var parsed by mutableStateOf<ParsedAddress?>(null); private set
+    var result by mutableStateOf<MatchResult?>(null); private set
+    var selected by mutableStateOf<Scored?>(null)
+    var error by mutableStateOf<Int?>(null)
+    var consent by mutableStateOf(prefs.getBoolean("consent", false)); private set
+    var server by mutableStateOf(prefs.getString("server", "").orEmpty()); private set
+    private var job: Job? = null
+
+    fun giveConsent() { consent = true; prefs.edit().putBoolean("consent", true).apply() }
+
+    fun saveServer(value: String) {
+        val v = value.trim()
+        val ok = v.isEmpty() || (v.startsWith("https://") && !v.contains("nominatim.openstreetmap.org", ignoreCase = true))
+        if (ok) { server = v; prefs.edit().putString("server", v).apply() }
+    }
+
+    fun manual() { text = ""; ocrConfidence = null; error = null; screen = Screen.INPUT }
+
+    fun back() {
+        job?.cancel(); busy = false; error = null
+        screen = when (screen) { Screen.MAP -> Screen.RESULT; Screen.RESULT -> Screen.INPUT; else -> Screen.HOME }
+    }
+
+    fun readImage(uri: Uri) {
+        manual(); busy = true
+        job = viewModelScope.launch {
+            try {
+                val (read, confidence) = withContext(Dispatchers.Default) { Ocr.read(getApplication(), uri) }
+                text = read
+                ocrConfidence = confidence
+                if (read.isBlank()) error = R.string.ocr_fail
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = R.string.ocr_fail
+            }
+            busy = false
+        }
+    }
+
+    /** Call only after consent. */
+    fun analyze() {
+        val p = AddressParser.parse(text)
+        parsed = p; result = null; selected = null; error = null
+        busy = true; screen = Screen.RESULT
+        job = viewModelScope.launch {
+            try {
+                val r = geo.search(p, server)
+                result = r
+                selected = r.options.firstOrNull()
+                dao.add(Record(text = text, verdict = r.verdict.name))
+            } catch (e: TimeoutCancellationException) {
+                error = R.string.net_error
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = R.string.net_error
+            }
+            busy = false
+        }
+    }
+}
