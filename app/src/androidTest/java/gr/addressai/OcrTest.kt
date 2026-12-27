@@ -100,6 +100,27 @@ class OcrTest {
         Log.i("OCRTEST", "MIXED TEXT " + run.text.replace("\n", " | "))
     }
 
+    /** Same pictures for both engines. */
+    @Test fun paddleAgainstTesseract() {
+        val pictures = listOf("clear" to page(48f), "small" to page(22f), "photo" to photo(),
+            "tall45" to tall(34f, 0.45f), "tall60" to tall(34f, 0.6f))
+        Paddle(context).use { paddle ->
+            for ((name, picture) in pictures) {
+                var start = System.currentTimeMillis()
+                val p = paddle.read(picture)
+                val paddleMs = System.currentTimeMillis() - start
+                start = System.currentTimeMillis()
+                val t = Ocr.recognize(context, Ocr.prepare(picture.copy(Bitmap.Config.ARGB_8888, false)))
+                Log.i("OCRTEST", "ENGINE $name paddle=${score(p.text)} (${paddleMs}ms) tesseract=${score(t.text)} " +
+                    "(${System.currentTimeMillis() - start}ms)")
+                Log.i("OCRTEST", "PADDLE $name: " + p.text.replace("\n", " | "))
+                val agreed = Scanner.once(context, picture).reading
+                Log.i("OCRTEST", "ENGINE $name agreed=${agreed.agreed} street=${agreed.address.street} " +
+                    "number=${agreed.address.number} area=${agreed.address.area}")
+            }
+        }
+    }
+
     @Test fun exifRotationIsApplied() {
         val upright = page(40f)
         val turned = Bitmap.createBitmap(upright, 0, 0, upright.width, upright.height, Matrix().apply { postRotate(-90f) }, true)

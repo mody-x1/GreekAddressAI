@@ -9,7 +9,9 @@ data class Candidate(
     val number: String? = null,
     val postalCode: String? = null,
     /** city, suburb, municipality ... */
-    val areas: List<String> = emptyList()
+    val areas: List<String> = emptyList(),
+    /** true for OpenStreetMap data, where a house number is a mapped building, not an estimate. */
+    val fromOsm: Boolean = false
 )
 
 enum class Verdict { EXACT, AMBIGUOUS, APPROXIMATE, NOT_FOUND }

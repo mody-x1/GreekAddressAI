@@ -21,6 +21,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var ocrConfidence by mutableStateOf<Int?>(null)
     /** The user has compared the OCR text with the paper. */
     var reviewed by mutableStateOf(false)
+    var fields by mutableStateOf<Map<String, Int>>(emptyMap()); private set
+    /** Set when the address is confirmed and Maps should open by itself. */
+    var openNow by mutableStateOf<Candidate?>(null)
     var busy by mutableStateOf(false); private set
     var parsed by mutableStateOf<ParsedAddress?>(null); private set
     var result by mutableStateOf<MatchResult?>(null); private set
@@ -38,7 +41,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (ok) { server = v; prefs.edit().putString("server", v).apply() }
     }
 
-    fun manual() { text = ""; ocrConfidence = null; reviewed = false; error = null; screen = Screen.INPUT }
+    fun manual() { text = ""; ocrConfidence = null; reviewed = false; fields = emptyMap(); error = null; screen = Screen.INPUT }
 
     fun back() {
         job?.cancel(); busy = false; error = null
@@ -65,6 +68,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 error = R.string.ocr_fail
+            }
+            busy = false
+        }
+    }
+
+    /** Camera flow: read with both engines, verify, and open Maps only when everything agrees. */
+    fun autoScan(uri: Uri) {
+        manual(); busy = true
+        job = viewModelScope.launch {
+            try {
+                val scan = withContext(Dispatchers.Default) { Scanner.scan(getApplication(), uri) }
+                val address = scan.reading.address
+                text = scan.paddle.ifBlank { scan.tesseract }
+                ocrConfidence = address.confidence
+                fields = scan.reading.fields
+                if (address.street == null || address.number == null) {
+                    error = R.string.ocr_fail
+                } else if (scan.reading.agreed && consent) {
+                    parsed = address; result = null; selected = null; screen = Screen.RESULT
+                    val r = geo.search(address, server)
+                    result = r
+                    selected = r.options.firstOrNull()
+                    dao.add(Record(text = text, verdict = r.verdict.name))
+                    val best = selected
+                    if (r.verdict == Verdict.EXACT && best != null && best.exact && best.candidate.fromOsm)
+                        openNow = best.candidate
+                } else {
+                    // not certain: show what was read and let the user check it
+                    parsed = address
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = if (screen == Screen.RESULT) R.string.net_error else R.string.ocr_fail
             }
             busy = false
         }

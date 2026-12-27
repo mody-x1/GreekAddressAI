@@ -116,6 +116,24 @@ class EngineTest {
         assertTrue(Warning.SPELLING_GUESS in r.warnings)
     }
 
+    private fun reading(a: String, b: String) = Consensus.combine(AddressParser.parse(a), AddressParser.parse(b))
+    private val receipt = "ΔΙΕΥΘ:ΕΡΜΟΥ 25\nΠΕΡΙΟΧΗ:ΑΘΗΝΑ"
+
+    @Test fun enginesThatAgreeMayGoOn() = assertTrue(reading(receipt, receipt).agreed)
+
+    @Test fun differentNumbersNeverGoOn() {
+        val r = reading(receipt, receipt.replace("25", "23"))
+        assertFalse(r.agreed)
+        assertEquals(40, r.fields["number"])
+    }
+
+    @Test fun oneEngineAloneNeverGoesOn() = assertFalse(reading(receipt, "").agreed)
+
+    @Test fun cityOnlyWhenWritten() {
+        assertEquals("ΑΘΗΝΑ", AddressParser.parse(receipt).city)
+        assertNull(AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 25\nΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΙΑ").city)
+    }
+
     private val good = Candidate("a", 37.94, 23.64, "Θεοδώρου Κολοκοτρώνη", "12", "185 35", listOf("Πειραιάς"))
     private val parsed = AddressParser.parse("Κολοκοτρώνη 12, 18535 Πειραιάς")
 

@@ -10,7 +10,8 @@ data class ParsedAddress(
     val warnings: Set<Warning> = emptySet(),
     /** 0..100: how well the TEXT was understood. It says nothing about the map. */
     val confidence: Int = 0,
-    val floor: String? = null
+    val floor: String? = null,
+    val city: String? = null
 ) {
     /** Only address parts. Names and phone numbers are never included. */
     fun query(): String = listOfNotNull(
@@ -32,6 +33,8 @@ object AddressParser {
     private val postalLabel = abbr("Τ\\.\\s?Κ|ΤΚ|T\\.\\s?K|TK")
     private val addressLabel = abbr("ΔΙΕΥΘΥΝΣΗ|ΔΙΕΥΘ|Δ/ΝΣΗ|ΠΕΡΙΟΧΗ|ΠΕΡ\\.|ΔΗΜΟΣ|ΔΗΜΟΥ")
     private val streetMarker = abbr("ΟΔΟΣ|ΟΔΟΥ|ΟΔ")
+    private val cities = setOf("ΑΘΗΝΑ", "ΠΕΙΡΑΙΑΣ", "ΘΕΣΣΑΛΟΝΙΚΗ", "ΠΑΤΡΑ", "ΗΡΑΚΛΕΙΟ", "ΛΑΡΙΣΑ", "ΚΕΡΑΤΣΙΝΙ",
+        "ΝΙΚΑΙΑ", "ΚΟΡΥΔΑΛΛΟΣ", "ΠΕΡΑΜΑ", "ΚΑΛΛΙΘΕΑ", "ΠΕΡΙΣΤΕΡΙ", "ΑΙΓΑΛΕΩ", "ΓΛΥΦΑΔΑ", "ΜΑΡΟΥΣΙ", "ΧΑΛΑΝΔΡΙ")
     private val numberLabel = abbr("ΑΡΙΘΜΟΣ|ΑΡΙΘΜ|ΑΡΙΘ|ΑΡ|NO")
     private val numberToken = Regex("\\d{1,4}([Α-ΩA-Z])?([-/]\\d{1,4}[Α-ΩA-Z]?)?")
 
@@ -222,6 +225,8 @@ object AddressParser {
         if (Warning.MANY_NUMBERS in warnings) score -= 15
         if (Warning.LABEL_GUESS in warnings) score -= 20
         if (Warning.POSTAL_AREA_CONFLICT in warnings) score -= 30
-        return ParsedAddress(street, number, postal, areaName, warnings, score.coerceIn(0, 100), floor)
+        // a city is only reported when it was actually written
+        return ParsedAddress(street, number, postal, areaName, warnings, score.coerceIn(0, 100), floor,
+            areaName?.takeIf { it in cities })
     }
 }

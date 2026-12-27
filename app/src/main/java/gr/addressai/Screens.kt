@@ -66,16 +66,22 @@ fun HomeScreen(vm: AppViewModel) {
     val context = LocalContext.current
     val photo = remember { File(context.cacheDir, "photos/capture.jpg") }
     val photoUri = remember { FileProvider.getUriForFile(context, "${context.packageName}.files", photo) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { if (it) vm.pickImage(photoUri) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { if (it) vm.autoScan(photoUri) }
+    var askConsent by rememberSaveable { mutableStateOf(false) }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::pickImage) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Greek Address AI", style = MaterialTheme.typography.headlineLarge)
         Button({
             photo.parentFile?.mkdirs()
-            try { camera.launch(photoUri) } catch (_: ActivityNotFoundException) { vm.manual() }
+            if (!vm.consent) askConsent = true
+            else try { camera.launch(photoUri) } catch (_: ActivityNotFoundException) { vm.manual() }
         }, Modifier.fillMaxWidth().height(140.dp)) {
             Text(stringResource(R.string.camera), style = MaterialTheme.typography.headlineSmall)
+        }
+        if (askConsent) Confirm(R.string.consent_title, R.string.consent_body, { askConsent = false }) {
+            vm.giveConsent()
+            try { camera.launch(photoUri) } catch (_: ActivityNotFoundException) { vm.manual() }
         }
         Wide(R.string.gallery) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         Wide(R.string.manual) { vm.manual() }
@@ -117,6 +123,8 @@ fun CropScreen(vm: AppViewModel) = Page(vm, R.string.crop) {
 fun InputScreen(vm: AppViewModel) = Page(vm, R.string.review) {
     var ask by rememberSaveable { mutableStateOf(false) }
     if (vm.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.working)) }
+    if (vm.fields.isNotEmpty()) Text(listOf("street" to R.string.street, "number" to R.string.number, "area" to R.string.area,
+        "postal" to R.string.postal).map { (key, label) -> "${stringResource(label)}: ${vm.fields[key]}%" }.joinToString("  "))
     vm.ocrConfidence?.let {
         Text(stringResource(R.string.ocr_conf, it))
         if (it < 70) Text(stringResource(R.string.ocr_low), color = MaterialTheme.colorScheme.error)
@@ -171,7 +179,18 @@ private fun Directions(vm: AppViewModel) {
 @Composable
 fun ResultScreen(vm: AppViewModel) = Page(vm, R.string.result) {
     val context = LocalContext.current
+    var askSearch by rememberSaveable { mutableStateOf(false) }
+    // opens once, only for an address confirmed by both engines and OpenStreetMap
+    LaunchedEffect(vm.openNow) {
+        vm.openNow?.let {
+            vm.openNow = null
+            open(context, "https://www.google.com/maps/dir/?api=1&destination=${it.lat},${it.lon}")
+        }
+    }
     val p = vm.parsed ?: return@Page
+    if (askSearch) Confirm(R.string.confirm_title, R.string.confirm_body, { askSearch = false }) {
+        open(context, "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(p.query()))
+    }
     val missing = stringResource(R.string.missing)
     listOf(R.string.street to p.street, R.string.number to p.number, R.string.postal to p.postalCode, R.string.area to p.area)
         .forEach { (label, value) -> Text("${stringResource(label)}: ${value ?: missing}") }
@@ -183,9 +202,9 @@ fun ResultScreen(vm: AppViewModel) = Page(vm, R.string.result) {
     vm.error?.let {
         Text(stringResource(it), color = MaterialTheme.colorScheme.error)
         Wide(R.string.analyze) { vm.analyze() }
-        if (p.street != null) OutlinedButton({
-            open(context, "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(p.query()))
-        }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.search_maps)) }
+        if (p.street != null) OutlinedButton({ askSearch = true }, Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.search_maps))
+        }
     }
     vm.result?.let { r ->
         Text(stringResource(when (r.verdict) {
@@ -204,9 +223,9 @@ fun ResultScreen(vm: AppViewModel) = Page(vm, R.string.result) {
             Wide(R.string.show_map) { vm.screen = Screen.MAP }
             Directions(vm)
         }
-        if (r.verdict != Verdict.EXACT) OutlinedButton({
-            open(context, "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(p.query()))
-        }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.search_maps)) }
+        if (r.verdict != Verdict.EXACT) OutlinedButton({ askSearch = true }, Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.search_maps))
+        }
     }
 }
 
