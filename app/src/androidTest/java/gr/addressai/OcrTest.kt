@@ -49,7 +49,28 @@ class OcrTest {
                 val run = Ocr.recognize(context, input, psm)
                 Log.i("OCRTEST", "RESULT $name enhance=$enhance psm=$psm accuracy=${score(run.raw)} rows=${score(run.text)} " +
                     "confidence=${run.confidence} lang=${run.languages} model=${run.modelBytes}")
-                if (psm == 6) Log.i("OCRTEST", "TEXT $name enhance=$enhance: " + run.raw.replace("\\n", " | "))
+                if (psm == 6) Log.i("OCRTEST", "TEXT $name enhance=$enhance: " + run.raw.replace("\n", " | "))
+            }
+    }
+
+    /** Receipt printers use "double height": letters twice as tall as they are wide. */
+    private fun tall(textSize: Float, squeeze: Float): Bitmap {
+        val bitmap = Bitmap.createBitmap(1080, (textSize * 1.6f * (lines.size + 1)).toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap).apply { drawColor(Color.rgb(205, 205, 200)) }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(30, 30, 30); this.textSize = textSize; textScaleX = squeeze; typeface = Typeface.MONOSPACE
+        }
+        lines.forEachIndexed { i, line -> canvas.drawText(line, 240f, textSize * 1.6f * (i + 1), paint) }
+        return bitmap
+    }
+
+    @Test fun tallLetters() {
+        for (squeeze in listOf(0.6f, 0.45f)) for (sx in listOf(1f, 1.5f, 2f, 2.5f)) for (sy in listOf(1f, 1.5f))
+            for (psm in listOf(6, 4)) {
+                val page = Ocr.prepare(tall(34f, squeeze))
+                val input = Bitmap.createScaledBitmap(page, (page.width * sx).toInt(), (page.height * sy).toInt(), true)
+                val run = Ocr.recognize(context, input, psm)
+                Log.i("OCRTEST", "TALL squeeze=$squeeze sx=$sx sy=$sy psm=$psm accuracy=${score(run.raw)} confidence=${run.confidence}")
             }
     }
 

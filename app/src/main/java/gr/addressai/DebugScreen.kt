@@ -79,10 +79,10 @@ fun DebugScreen(vm: AppViewModel) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (failure.isNotEmpty()) SelectionContainer { Text(failure, color = MaterialTheme.colorScheme.error) }
             val model = Ocr.model(context)
-            Text("Model: ${model.absolutePath}\\nLoaded: ${model.exists()}, ${model.length()} bytes")
+            Text("Model: ${model.absolutePath}\nLoaded: ${model.exists()}, ${model.length()} bytes")
             report?.let { r ->
-                Text("Languages: ${r.run.languages}\\nPSM: ${r.run.psm}\\nConfidence: ${r.run.confidence}%\\n" +
-                    "EXIF orientation: ${r.exif}\\nOriginal: ${r.original.width}x${r.original.height}\\n" +
+                Text("Languages: ${r.run.languages}\nPSM: ${r.run.psm}\nConfidence: ${r.run.confidence}%\n" +
+                    "EXIF orientation: ${r.exif}\nOriginal: ${r.original.width}x${r.original.height}\n" +
                     "OCR input: ${r.run.input.width}x${r.run.input.height}")
                 Text("Raw OCR text", style = MaterialTheme.typography.titleMedium)
                 SelectionContainer { Text(r.run.raw.ifBlank { "(empty)" }) }
