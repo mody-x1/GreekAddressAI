@@ -82,6 +82,10 @@ class EngineTest {
     @Test fun floorWrittenWithoutPunctuation() =
         assertEquals("3", AddressParser.parse("ΔΙΕΥΘ ΕΡΜΟΥ 5\nΠΕΡΙΟΧΗ ΑΘΗΝΑ ΟΡ3").floor)
 
+    // seen in the on-device OCR test: Ι of ΠΕΡΙΟΧΗ read as Τ
+    @Test fun areaLabelMisreadByOcr() =
+        assertEquals("ΑΓ ΣΟΦΙΑ", AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 5\nΠΕΡΤΟΧΗ:ΑΓ ΣΟΦΙΑ, ΟΡ. :3").area)
+
     private val good = Candidate("a", 37.94, 23.64, "Θεοδώρου Κολοκοτρώνη", "12", "185 35", listOf("Πειραιάς"))
     private val parsed = AddressParser.parse("Κολοκοτρώνη 12, 18535 Πειραιάς")
 
