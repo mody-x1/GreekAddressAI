@@ -53,4 +53,5 @@
     <string name="crop_help">Σύρετε τα άκρα ώστε να μείνουν φωτεινές μόνο οι γραμμές από ΔΙΕΥΘ έως ΠΕΡΙΟΧΗ και πατήστε ανάγνωση.</string>
     <string name="read">Ανάγνωση</string>
     <string name="reviewed">Έλεγξα το κείμενο με την απόδειξη</string>
+    <string name="w_label">Η γραμμή διεύθυνσης είναι εικασία, ελέγξτε την</string>
 </resources>

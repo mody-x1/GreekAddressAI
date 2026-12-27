@@ -96,6 +96,14 @@ class EngineTest {
     @Test fun floorAfterDashes() =
         assertEquals("3", AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 5\nΠΕΡΙΟΧΗ-ΑΓ ΣΟΦΙΑ, ΟΡ --3").floor)
 
+    // exactly as read from a real photo: the label itself is spoiled
+    @Test fun spoiledAddressLabel() {
+        val r = AddressParser.parse("----- : ΜΡΥΒ:ΦΟΤΙΟΥ ΚΟΡΥΤΣΑ 75\n5 ΚΑΛΑΜΑΚΙ ΧΡΙΡΤΝΟ\nσυνΩωλΩ: 16, {0")
+        assertEquals("ΦΟΤΙΟΥ ΚΟΡΥΤΣΑ", r.street)
+        assertEquals("75", r.number)
+        assertTrue(Warning.LABEL_GUESS in r.warnings)
+    }
+
     private val good = Candidate("a", 37.94, 23.64, "Θεοδώρου Κολοκοτρώνη", "12", "185 35", listOf("Πειραιάς"))
     private val parsed = AddressParser.parse("Κολοκοτρώνη 12, 18535 Πειραιάς")
 

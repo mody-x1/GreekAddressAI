@@ -65,7 +65,8 @@ object Matcher {
         val exact = scored.filter { it.exact }
         val verdict = when {
             scored.isEmpty() -> Verdict.NOT_FOUND
-            exact.size == 1 && Warning.POSTAL_AREA_CONFLICT !in p.warnings && Warning.MANY_NUMBERS !in p.warnings -> Verdict.EXACT
+            exact.size == 1 && Warning.POSTAL_AREA_CONFLICT !in p.warnings && Warning.MANY_NUMBERS !in p.warnings &&
+                Warning.LABEL_GUESS !in p.warnings -> Verdict.EXACT
             exact.isNotEmpty() -> Verdict.AMBIGUOUS
             p.postalCode == null && p.area == null -> Verdict.AMBIGUOUS
             else -> Verdict.APPROXIMATE

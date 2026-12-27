@@ -1,6 +1,6 @@
 package gr.addressai.engine
 
-enum class Warning { NO_STREET, NO_NUMBER, NO_AREA_NO_POSTAL, POSTAL_AREA_CONFLICT, OCR_CORRECTED, SPELLING_GUESS, AMBIGUOUS_K, MANY_NUMBERS }
+enum class Warning { NO_STREET, NO_NUMBER, NO_AREA_NO_POSTAL, POSTAL_AREA_CONFLICT, OCR_CORRECTED, SPELLING_GUESS, AMBIGUOUS_K, MANY_NUMBERS, LABEL_GUESS }
 
 data class ParsedAddress(
     val street: String? = null,
@@ -77,8 +77,26 @@ object AddressParser {
                 } }
             }
         }
+        if (street == null) guessStreet(lines)?.let {
+            street = expand(it.first).trim()
+            number = it.second
+            warnings += Warning.LABEL_GUESS
+        }
         return result(street, number, postal, area, Areas.all.firstOrNull { it.name == area }, warnings, floor)
     }
+
+    private val otherLabel = Regex("ΤΗΛ|ΟΝΟΜ|ΩΡΑ|ΗΜΕΡ|ΜΗΝΙΑ|ΣΥΝ|ΑΠΟΔ|ΠΕΡ|ΚΟΥΔ")
+    private val guessedStreet = Regex("((?:[Α-Ω0-9]+ ){0,2}[Α-Ω]{4,}(?: [Α-Ω]{3,}){0,3}) (\\d{1,3}[Α-Δ]?)")
+
+    /**
+     * OCR sometimes spoils the word ΔΙΕΥΘ itself. On a receipt, the one line shaped
+     * "something: STREET NAME 75" is then offered as the address, flagged for checking.
+     */
+    private fun guessStreet(lines: List<String>): Pair<String, String>? = lines.mapNotNull { line ->
+        val colon = line.lastIndexOf(':')
+        if (colon < 0 || otherLabel.containsMatchIn(line.substring(0, colon))) null
+        else guessedStreet.matchEntire(clean(line.substring(colon + 1)))?.destructured?.let { (s, n) -> s to n }
+    }.singleOrNull()
 
     private fun expand(line: String): String {
         var s = line
@@ -104,10 +122,12 @@ object AddressParser {
         val lines = text.lines()
         val hasStreet = streetField.containsMatchIn(text)
         val hasArea = areaField.containsMatchIn(text)
-        if ((hasStreet && hasArea) || ((hasStreet || hasArea) && receiptMarker.containsMatchIn(text)))
+        if ((hasStreet && hasArea) || ((hasStreet || hasArea) && receiptMarker.containsMatchIn(text)) ||
+            (!hasStreet && guessStreet(lines) != null))
             return parseReceipt(lines)
         // A receipt without a readable address label: do not guess from the date or the items
-        if (receiptMarker.containsMatchIn(text)) return result(null, null, null, null, null, warnings, null)
+        if (receiptMarker.containsMatchIn(text))
+            return result(null, null, null, null, null, warnings, null)
         text = text.replace(postalLabel, "\n")
 
         var postal: String? = null
@@ -200,6 +220,7 @@ object AddressParser {
         if (Warning.SPELLING_GUESS in warnings) score -= 10
         if (Warning.AMBIGUOUS_K in warnings) score -= 10
         if (Warning.MANY_NUMBERS in warnings) score -= 15
+        if (Warning.LABEL_GUESS in warnings) score -= 20
         if (Warning.POSTAL_AREA_CONFLICT in warnings) score -= 30
         return ParsedAddress(street, number, postal, areaName, warnings, score.coerceIn(0, 100), floor)
     }

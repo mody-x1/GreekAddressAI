@@ -151,6 +151,7 @@ private fun warningText(w: Warning) = when (w) {
     Warning.SPELLING_GUESS -> R.string.w_spelling
     Warning.AMBIGUOUS_K -> R.string.w_k
     Warning.MANY_NUMBERS -> R.string.w_numbers
+    Warning.LABEL_GUESS -> R.string.w_label
 }
 
 private fun open(context: Context, url: String) {

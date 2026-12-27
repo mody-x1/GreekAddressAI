@@ -53,4 +53,5 @@
     <string name="crop_help">حرّك طرفي الشريط حتى يبقى مضيئاً فقط من سطر ΔΙΕΥΘ إلى سطر ΠΕΡΙΟΧΗ، ثم اضغط قراءة.</string>
     <string name="read">قراءة</string>
     <string name="reviewed">راجعت النص وقارنته بالإيصال</string>
+    <string name="w_label">سطر العنوان مُخمَّن، قارنه بالإيصال</string>
 </resources>

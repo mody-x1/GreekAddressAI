@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import gr.addressai.engine.AddressParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,6 +85,11 @@ fun DebugScreen(vm: AppViewModel) {
                 Text("Languages: ${r.run.languages}\nPSM: ${r.run.psm}\nConfidence: ${r.run.confidence}%\n" +
                     "EXIF orientation: ${r.exif}\nOriginal: ${r.original.width}x${r.original.height}\n" +
                     "OCR input: ${r.run.input.width}x${r.run.input.height}")
+                val p = AddressParser.parse(r.run.text)
+                Text("Understood", style = MaterialTheme.typography.titleMedium)
+                Text("Street: ${p.street}\nNumber: ${p.number}\nArea: ${p.area}\nFloor: ${p.floor}")
+                Text("Merged text", style = MaterialTheme.typography.titleMedium)
+                SelectionContainer { Text(r.run.text) }
                 Text("Raw OCR text", style = MaterialTheme.typography.titleMedium)
                 SelectionContainer { Text(r.run.raw.ifBlank { "(empty)" }) }
                 Text("Original image", style = MaterialTheme.typography.titleMedium)
