@@ -17,6 +17,7 @@
     <string name="number">رقم المبنى</string>
     <string name="postal">الرمز البريدي</string>
     <string name="area">المنطقة</string>
+    <string name="floor">الدور</string>
     <string name="missing">غير موجود</string>
     <string name="text_conf">ثقة فهم النص: %1$d%%</string>
     <string name="exact">✅ النص يطابق نتيجة الخريطة. تأكد من الدبوس قبل الانطلاق.</string>

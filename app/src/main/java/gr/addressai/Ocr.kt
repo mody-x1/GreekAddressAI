@@ -5,6 +5,8 @@ import android.graphics.*
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import com.googlecode.tesseract.android.TessBaseAPI
+import gr.addressai.engine.Rows
+import gr.addressai.engine.Word
 import java.io.File
 
 /** On-device OCR. The image never leaves the phone. */
@@ -24,12 +26,30 @@ object Ocr {
             }
             check(tess.init(context.filesDir.absolutePath, "ell+eng")) { "OCR init failed" }
             tess.setImage(bitmap)
-            val text = tess.getUTF8Text().orEmpty().trim()
+            val plain = tess.getUTF8Text().orEmpty().trim()
+            val text = Rows.build(words(tess)).ifBlank { plain }
             return text to tess.meanConfidence()
         } finally {
             tess.recycle()
             bitmap.recycle()
         }
+    }
+
+    private fun words(tess: TessBaseAPI): List<Word> {
+        val level = TessBaseAPI.PageIteratorLevel.RIL_WORD
+        val iterator = tess.resultIterator ?: return emptyList()
+        val words = mutableListOf<Word>()
+        try {
+            iterator.begin()
+            do {
+                val text = iterator.getUTF8Text(level) ?: continue
+                val box = iterator.getBoundingRect(level)
+                words += Word(text, box.left, box.top, box.right, box.bottom)
+            } while (iterator.next(level))
+        } finally {
+            iterator.delete()
+        }
+        return words
     }
 
     /** Downscale, apply camera rotation, grayscale with more contrast. */

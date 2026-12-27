@@ -9,7 +9,8 @@ data class ParsedAddress(
     val area: String? = null,
     val warnings: Set<Warning> = emptySet(),
     /** 0..100: how well the TEXT was understood. It says nothing about the map. */
-    val confidence: Int = 0
+    val confidence: Int = 0,
+    val floor: String? = null
 ) {
     /** Only address parts. Names and phone numbers are never included. */
     fun query(): String = listOfNotNull(
@@ -34,6 +35,51 @@ object AddressParser {
     private val numberLabel = abbr("ΑΡΙΘΜΟΣ|ΑΡΙΘΜ|ΑΡΙΘ|ΑΡ|NO")
     private val numberToken = Regex("\\d{1,4}([Α-ΩA-Z])?([-/]\\d{1,4}[Α-ΩA-Z]?)?")
 
+    // Printed delivery receipts: every field has its own label.
+    // A/E/Y/O may come back as Latin letters, so the patterns accept both.
+    private val streetField = Regex("$START[ΔA]?[ΙI1][EΕ][YΥ]Θ(?:[YΥ]N[ΣS]H)?\\s*[.:;]+|$START[ΔA][ΙI1][EΕ][YΥ]Θ(?:[YΥ][ΝN]ΣΗ)?$END[.:;]*")
+    private val areaField = Regex("$START[ΠN][EΕ][PΡ][ΙI1][OΟ][XΧ][HΗ]\\s*[.:;]*")
+    private val floorField = Regex("$START(?:[OΟ]Ρ[OΟ]Φ[OΟ]Σ|[OΟ][PΡ]\\s?[.:])\\s*[.:]*\\s*(\\d{1,2})(?!\\d)")
+    private val receiptMarker = Regex("ΣΥΝΟΛΟ|ΗΜΕΡΟΜΗΝΙΑ|(?<!\\d)\\d{1,2}/\\d{1,2}/\\d{2,4}(?!\\d)")
+
+    private fun clean(s: String) = s.replace(Regex("\\s+"), " ").trim(' ', '.', ',', ':', ';', '-', '|')
+
+    /** Reads only the labelled fields. Anything not found stays empty. */
+    private fun parseReceipt(lines: List<String>): ParsedAddress {
+        val warnings = mutableSetOf<Warning>()
+        var street: String? = null
+        var number: String? = null
+        var area: String? = null
+        var postal: String? = null
+        var floor: String? = null
+        for ((i, line) in lines.withIndex()) {
+            if (floor == null) floor = floorField.find(line)?.groupValues?.get(1)
+            val s = streetField.find(line)
+            val a = areaField.find(line)
+            if (s != null && street == null) {
+                val words = clean(line.substring(s.range.last + 1)).split(" ").map { it.trim(',', '.') }
+                    .filter { it.isNotBlank() }.toMutableList()
+                val at = words.indexOfLast { numberToken.matches(it) }
+                if (at >= 0) number = words.removeAt(at)
+                street = clean(expand(words.joinToString(" "))).ifBlank { null }
+                // the number alone on the next row (slightly lower on the paper)
+                if (number == null) number = lines.getOrNull(i + 1)?.let(::clean)?.takeIf { numberToken.matches(it) }
+            } else if (a != null && area == null) {
+                var rest = line.substring(a.range.last + 1).replace(floorField, " ")
+                postalRegex.find(rest)?.let {
+                    postal = it.groupValues[1] + it.groupValues[2]
+                    rest = rest.removeRange(it.range)
+                }
+                area = clean(rest.substringBefore(',')).ifBlank { null }
+                area?.let { written -> Areas.find(written)?.let { found ->
+                    area = found.first.name
+                    if (found.second) warnings += Warning.SPELLING_GUESS
+                } }
+            }
+        }
+        return result(street, number, postal, area, Areas.all.firstOrNull { it.name == area }, warnings, floor)
+    }
+
     private fun expand(line: String): String {
         var s = line
         s = s.replace(abbr("ΛΕΩΦΟΡΟΣ|ΛΕΩΦ|Λ\\."), " ΛΕΩΦΟΡΟΣ ")
@@ -55,6 +101,13 @@ object AddressParser {
                 fixed
             }
         }
+        val lines = text.lines()
+        val hasStreet = streetField.containsMatchIn(text)
+        val hasArea = areaField.containsMatchIn(text)
+        if ((hasStreet && hasArea) || ((hasStreet || hasArea) && receiptMarker.containsMatchIn(text)))
+            return parseReceipt(lines)
+        // A receipt without a readable address label: do not guess from the date or the items
+        if (receiptMarker.containsMatchIn(text)) return result(null, null, null, null, null, warnings, null)
         text = text.replace(postalLabel, "\n")
 
         var postal: String? = null
@@ -123,9 +176,16 @@ object AddressParser {
         }
         if (street != null && Regex("(^| )Κ\\.").containsMatchIn(street!!)) warnings += Warning.AMBIGUOUS_K
 
+        return result(street, number, postal, area?.name, area, warnings, floorField.find(lines.joinToString("\n"))?.groupValues?.get(1))
+    }
+
+    private fun result(
+        street: String?, number: String?, postal: String?, areaName: String?, area: Area?,
+        warnings: MutableSet<Warning>, floor: String?
+    ): ParsedAddress {
         if (street == null) warnings += Warning.NO_STREET
         if (number == null) warnings += Warning.NO_NUMBER
-        if (postal == null && area == null) warnings += Warning.NO_AREA_NO_POSTAL
+        if (postal == null && areaName == null) warnings += Warning.NO_AREA_NO_POSTAL
         val p = postal
         val a = area
         if (p != null && a != null && a.postalPrefixes.isNotEmpty() && a.postalPrefixes.none { p.startsWith(it) })
@@ -135,12 +195,12 @@ object AddressParser {
         if (street != null) score += 40
         if (number != null) score += 25
         if (postal != null) score += 20
-        if (area != null) score += 15
+        if (areaName != null) score += 15
         if (Warning.OCR_CORRECTED in warnings) score -= 5
         if (Warning.SPELLING_GUESS in warnings) score -= 10
         if (Warning.AMBIGUOUS_K in warnings) score -= 10
         if (Warning.MANY_NUMBERS in warnings) score -= 15
         if (Warning.POSTAL_AREA_CONFLICT in warnings) score -= 30
-        return ParsedAddress(street, number, postal, area?.name, warnings, score.coerceIn(0, 100))
+        return ParsedAddress(street, number, postal, areaName, warnings, score.coerceIn(0, 100), floor)
     }
 }

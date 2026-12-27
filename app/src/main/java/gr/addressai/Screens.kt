@@ -128,6 +128,7 @@ fun ResultScreen(vm: AppViewModel) = Page(vm, R.string.result) {
     val missing = stringResource(R.string.missing)
     listOf(R.string.street to p.street, R.string.number to p.number, R.string.postal to p.postalCode, R.string.area to p.area)
         .forEach { (label, value) -> Text("${stringResource(label)}: ${value ?: missing}") }
+    p.floor?.let { Text("${stringResource(R.string.floor)}: $it") }
     Text(stringResource(R.string.text_conf, p.confidence))
     p.warnings.forEach { Text("• " + stringResource(warningText(it)), color = MaterialTheme.colorScheme.error) }
     HorizontalDivider()
@@ -135,6 +136,9 @@ fun ResultScreen(vm: AppViewModel) = Page(vm, R.string.result) {
     vm.error?.let {
         Text(stringResource(it), color = MaterialTheme.colorScheme.error)
         Wide(R.string.analyze) { vm.analyze() }
+        if (p.street != null) OutlinedButton({
+            open(context, "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(p.query()))
+        }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.search_maps)) }
     }
     vm.result?.let { r ->
         Text(stringResource(when (r.verdict) {

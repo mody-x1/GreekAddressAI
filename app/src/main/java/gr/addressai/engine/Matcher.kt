@@ -54,7 +54,8 @@ object Matcher {
             val postalConflict = postalGiven && c.postalCode != null && !postalOk
             val areaOk = p.area != null && areaMatches(p.area, c)
             // an unrelated place: neither the postal code nor the area agrees
-            if ((postalGiven || p.area != null) && !postalOk && !areaOk) return@mapNotNull null
+            val knownArea = Areas.all.any { it.name == p.area }
+            if ((postalGiven || knownArea) && !postalOk && !areaOk) return@mapNotNull null
             val exact = sim >= 0.85 && numberOk && (postalOk || areaOk) && !postalConflict
             val score = (sim * 40).toInt() + (if (numberOk) 30 else 0) + (if (postalOk) 20 else 0) + (if (areaOk) 10 else 0)
             Scored(c, score, exact)

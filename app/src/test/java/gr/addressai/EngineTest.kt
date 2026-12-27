@@ -58,6 +58,27 @@ class EngineTest {
         assertTrue(Warning.POSTAL_AREA_CONFLICT in AddressParser.parse("Ερμού 5, 18756 Αθήνα").warnings)
     }
 
+    @Test fun deliveryReceipt() {
+        val r = AddressParser.parse("ΗΜΕΡΟΜΗΝΙΑ: 22/12/26\nΔΙΕΥΘ:ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ 75\nΤΗΛΕΦΩΝΟ: 6900000000\nΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΙΑ, ΟΡ.:3\nΣΥΝΟΛΟ: 16,70")
+        assertEquals("ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ", r.street)
+        assertEquals("75", r.number)
+        assertEquals("ΑΓ ΣΟΦΙΑ", r.area)
+        assertEquals("3", r.floor)
+        assertNull(r.postalCode)
+    }
+
+    @Test fun receiptWithoutAddressLabelIsNotGuessed() {
+        val r = AddressParser.parse("ΗΜΕΡΟΜΗΝΙΑ 22/12/96 33\n1 ΜΠΙΦΤΕΚΙ\nΣΥΝΟΛΟ: 16,70")
+        assertNull(r.street); assertNull(r.number)
+    }
+
+    @Test fun numberFarToTheRightStaysOnItsRow() {
+        val text = Rows.build(listOf(
+            Word("75", 760, 92, 790, 122), Word("ΔΙΕΥΘ:ΦΩΤΙΟΥ", 340, 100, 480, 130),
+            Word("ΚΟΡΥΤΣΑ", 490, 97, 575, 127), Word("ΤΗΛΕΦΩΝΟ:", 340, 280, 450, 300)))
+        assertEquals("ΔΙΕΥΘ:ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ 75\nΤΗΛΕΦΩΝΟ:", text)
+    }
+
     private val good = Candidate("a", 37.94, 23.64, "Θεοδώρου Κολοκοτρώνη", "12", "185 35", listOf("Πειραιάς"))
     private val parsed = AddressParser.parse("Κολοκοτρώνη 12, 18535 Πειραιάς")
 

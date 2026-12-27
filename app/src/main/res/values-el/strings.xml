@@ -17,6 +17,7 @@
     <string name="number">Αριθμός</string>
     <string name="postal">Τ.Κ.</string>
     <string name="area">Περιοχή</string>
+    <string name="floor">Όροφος</string>
     <string name="missing">Λείπει</string>
     <string name="text_conf">Αξιοπιστία κειμένου: %1$d%%</string>
     <string name="exact">✅ Το κείμενο ταιριάζει με τον χάρτη. Ελέγξτε την πινέζα.</string>
