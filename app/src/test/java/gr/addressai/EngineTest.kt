@@ -92,6 +92,10 @@ class EngineTest {
         assertEquals("ΔΙΕΥΘ\nΣΥΝΟΛΟ", Rows.text(Rows.best(normal, wide)))
     }
 
+    // as read by the on-device test
+    @Test fun floorAfterDashes() =
+        assertEquals("3", AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 5\nΠΕΡΙΟΧΗ-ΑΓ ΣΟΦΙΑ, ΟΡ --3").floor)
+
     private val good = Candidate("a", 37.94, 23.64, "Θεοδώρου Κολοκοτρώνη", "12", "185 35", listOf("Πειραιάς"))
     private val parsed = AddressParser.parse("Κολοκοτρώνη 12, 18535 Πειραιάς")
 
