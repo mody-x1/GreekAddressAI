@@ -16,7 +16,7 @@ object Ocr {
         val tess = TessBaseAPI()
         try {
             val dir = File(context.filesDir, "tessdata").apply { mkdirs() }
-            for (name in listOf("ell.traineddata", "eng.traineddata")) {
+            for (name in listOf("ell.traineddata")) {
                 val out = File(dir, name)
                 if (!out.exists()) {
                     val part = File(dir, "$name.part")
@@ -24,7 +24,8 @@ object Ocr {
                     check(part.renameTo(out))
                 }
             }
-            check(tess.init(context.filesDir.absolutePath, "ell+eng")) { "OCR init failed" }
+            // Greek only: with English loaded too, Greek words could come out as Latin letters
+            check(tess.init(context.filesDir.absolutePath, "ell")) { "OCR init failed" }
             tess.setImage(bitmap)
             val plain = tess.getUTF8Text().orEmpty().trim()
             val text = Rows.build(words(tess)).ifBlank { plain }

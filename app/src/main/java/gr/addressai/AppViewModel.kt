@@ -19,6 +19,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var screen by mutableStateOf(Screen.HOME)
     var text by mutableStateOf("")
     var ocrConfidence by mutableStateOf<Int?>(null)
+    /** The user has compared the OCR text with the paper. */
+    var reviewed by mutableStateOf(false)
     var busy by mutableStateOf(false); private set
     var parsed by mutableStateOf<ParsedAddress?>(null); private set
     var result by mutableStateOf<MatchResult?>(null); private set
@@ -36,7 +38,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (ok) { server = v; prefs.edit().putString("server", v).apply() }
     }
 
-    fun manual() { text = ""; ocrConfidence = null; error = null; screen = Screen.INPUT }
+    fun manual() { text = ""; ocrConfidence = null; reviewed = false; error = null; screen = Screen.INPUT }
 
     fun back() {
         job?.cancel(); busy = false; error = null
@@ -56,7 +58,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val (read, confidence) = withContext(Dispatchers.Default) { Ocr.read(getApplication(), uri, top, bottom) }
                 text = read
                 ocrConfidence = confidence
-                if (read.isBlank()) error = R.string.ocr_fail
+                // no Greek letters at all means the reading failed
+                if (read.none { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.GREEK })
+                    error = R.string.ocr_fail
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -66,8 +70,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Typed text can be analysed at once; text read from a photo only after review. */
+    val canAnalyze get() = text.isNotBlank() && (ocrConfidence == null || reviewed)
+
     /** Call only after consent. */
     fun analyze() {
+        if (!canAnalyze) return
         val p = AddressParser.parse(text)
         parsed = p; result = null; selected = null; error = null
         busy = true; screen = Screen.RESULT

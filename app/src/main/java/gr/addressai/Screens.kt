@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -121,7 +122,12 @@ fun InputScreen(vm: AppViewModel) = Page(vm, R.string.review) {
     vm.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
     OutlinedTextField(vm.text, { vm.text = it }, Modifier.fillMaxWidth(), enabled = !vm.busy,
         placeholder = { Text(stringResource(R.string.hint)) }, minLines = 5)
-    Wide(R.string.analyze, enabled = !vm.busy && vm.text.isNotBlank()) { if (vm.consent) vm.analyze() else ask = true }
+    if (vm.ocrConfidence != null) Row(Modifier.fillMaxWidth().clickable { vm.reviewed = !vm.reviewed },
+        verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(vm.reviewed, { vm.reviewed = it })
+        Text(stringResource(R.string.reviewed))
+    }
+    Wide(R.string.analyze, enabled = !vm.busy && vm.canAnalyze) { if (vm.consent) vm.analyze() else ask = true }
     if (ask) Confirm(R.string.consent_title, R.string.consent_body, { ask = false }) { vm.giveConsent(); vm.analyze() }
 }
 

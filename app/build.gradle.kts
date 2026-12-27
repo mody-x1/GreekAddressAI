@@ -24,14 +24,13 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
-// Free Greek + English OCR models, downloaded once at build time (Apache 2.0).
+// Free Greek OCR model, downloaded once at build time (Apache 2.0).
 val downloadTessdata by tasks.registering {
     val dir = file("src/main/assets/tessdata")
     doLast {
         dir.mkdirs()
         mapOf(
-            "ell.traineddata" to "https://github.com/tesseract-ocr/tessdata_best/raw/main/ell.traineddata",
-            "eng.traineddata" to "https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata"
+            "ell.traineddata" to "https://github.com/tesseract-ocr/tessdata_best/raw/main/ell.traineddata"
         ).forEach { (name, url) ->
             val target = dir.resolve(name)
             if (!target.exists()) {
@@ -39,6 +38,7 @@ val downloadTessdata by tasks.registering {
                 URI(url).toURL().openStream().use { Files.copy(it, part.toPath(), StandardCopyOption.REPLACE_EXISTING) }
                 check(part.renameTo(target)) { "Could not save $name" }
             }
+            check(target.length() > 500_000) { "$name is incomplete" }
         }
     }
 }
