@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,3 +18,11 @@ jobs:
         with:
           name: GreekAddressAI-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      # direct APK download link for phones (no zip, no sign-in)
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk GreekAddressAI.apk
+          gh release create "test-${{ github.run_number }}" GreekAddressAI.apk --prerelease \
+            --target "${{ github.sha }}" --title "Test build ${{ github.run_number }}" --notes "Test APK"
