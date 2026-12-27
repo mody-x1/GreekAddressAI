@@ -53,13 +53,33 @@ object Ocr {
             // Greek only: with English loaded too, Greek words could come out as Latin letters
             check(tess.init(context.filesDir.absolutePath, LANGUAGE)) { "OCR init failed: ${out.path} (${out.length()} bytes)" }
             tess.pageSegMode = psm
-            tess.setImage(input)
-            val raw = tess.getUTF8Text().orEmpty().trim()
-            val text = Rows.build(words(tess)).ifBlank { raw }
-            return Run(input, raw, text, tess.meanConfidence(), tess.initLanguagesAsString.orEmpty(),
+            // small pictures are enlarged; receipt printers' tall narrow letters also need widening
+            val scale = (2000f / input.width).coerceIn(1f, 2f)
+            val normal = pass(tess, input, scale, scale)
+            val wide = pass(tess, input, scale * 2, scale)
+            val rows = Rows.best(normal.second, wide.second)
+            val confidence = if (rows.isEmpty()) 0 else Rows.sure(rows.flatten()).toInt()
+            val raw = "--- normal ---\n${normal.first}\n--- widened ---\n${wide.first}"
+            return Run(input, raw, Rows.text(rows), confidence, tess.initLanguagesAsString.orEmpty(),
                 out.absolutePath, out.length(), psm)
         } finally {
             tess.recycle()
+        }
+    }
+
+    /** One reading of a resized copy; word positions come back in the input's coordinates. */
+    private fun pass(tess: TessBaseAPI, input: Bitmap, sx: Float, sy: Float): Pair<String, List<Word>> {
+        val resized = Bitmap.createScaledBitmap(input, (input.width * sx).toInt(), (input.height * sy).toInt(), true)
+        try {
+            tess.setImage(resized)
+            val plain = tess.getUTF8Text().orEmpty().trim()
+            return plain to words(tess).map {
+                it.copy(left = (it.left / sx).toInt(), right = (it.right / sx).toInt(),
+                    top = (it.top / sy).toInt(), bottom = (it.bottom / sy).toInt())
+            }
+        } finally {
+            tess.clear()
+            if (resized !== input) resized.recycle()
         }
     }
 
@@ -72,7 +92,7 @@ object Ocr {
             do {
                 val text = iterator.getUTF8Text(level) ?: continue
                 val box = iterator.getBoundingRect(level)
-                words += Word(text, box.left, box.top, box.right, box.bottom)
+                words += Word(text, box.left, box.top, box.right, box.bottom, iterator.confidence(level))
             } while (iterator.next(level))
         } finally {
             iterator.delete()
@@ -80,17 +100,14 @@ object Ocr {
         return words
     }
 
-    /** Keep only the chosen horizontal band and enlarge it so small letters are readable. */
+    /** Keep only the chosen horizontal band. */
     private fun cut(full: Bitmap, top: Float, bottom: Float): Bitmap {
         val y = (full.height * top).toInt().coerceIn(0, full.height - 1)
         val height = (full.height * (bottom - top)).toInt().coerceIn(1, full.height - y)
         if (height == full.height) return full
         val band = Bitmap.createBitmap(full, 0, y, full.width, height)
-        val scale = (2200f / band.width).coerceIn(1f, 2.5f)
-        val result = Bitmap.createScaledBitmap(band, (band.width * scale).toInt(), (band.height * scale).toInt(), true)
-        if (band !== result) band.recycle()
         full.recycle()
-        return result
+        return band
     }
 
     fun orientation(context: Context, uri: Uri): Int =

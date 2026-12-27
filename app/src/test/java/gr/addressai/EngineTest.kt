@@ -86,6 +86,12 @@ class EngineTest {
     @Test fun areaLabelMisreadByOcr() =
         assertEquals("ΑΓ ΣΟΦΙΑ", AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 5\nΠΕΡΤΟΧΗ:ΑΓ ΣΟΦΙΑ, ΟΡ. :3").area)
 
+    @Test fun surerReadingWinsEachRow() {
+        val normal = listOf(Word("ΠΤΙ", 0, 0, 100, 40, 20f), Word("ΣΥΝΟΛΟ", 0, 60, 100, 80, 90f))
+        val wide = listOf(Word("ΔΙΕΥΘ", 0, 2, 100, 41, 85f), Word("ΣΥΝΟΛΩ", 0, 61, 100, 81, 40f))
+        assertEquals("ΔΙΕΥΘ\nΣΥΝΟΛΟ", Rows.text(Rows.best(normal, wide)))
+    }
+
     private val good = Candidate("a", 37.94, 23.64, "Θεοδώρου Κολοκοτρώνη", "12", "185 35", listOf("Πειραιάς"))
     private val parsed = AddressParser.parse("Κολοκοτρώνη 12, 18535 Πειραιάς")
 

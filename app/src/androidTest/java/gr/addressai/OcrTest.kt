@@ -74,6 +74,32 @@ class OcrTest {
             }
     }
 
+    /** Like the failing photo: 1080x1440, small normal lines and tall narrow address and items. */
+    @Test fun mixedReceipt() {
+        val bitmap = Bitmap.createBitmap(1080, 1440, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap).apply { drawColor(Color.rgb(140, 20, 25)) }
+        canvas.rotate(2f, 540f, 700f)
+        canvas.drawRect(230f, 30f, 850f, 1400f, Paint().apply { color = Color.rgb(195, 193, 188) })
+        fun paint(size: Float, squeeze: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(35, 35, 35); textSize = size; textScaleX = squeeze; typeface = Typeface.MONOSPACE
+        }
+        val normal = paint(21f, 0.85f)
+        val tall = paint(36f, 0.45f)
+        canvas.drawText(lines[0], 260f, 80f, normal)
+        canvas.drawText("ΔΙΕΥΘ:ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ", 260f, 150f, tall)
+        canvas.drawText("75", 750f, 150f, tall)
+        canvas.drawText("ΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΙΑ,", 260f, 320f, normal)
+        canvas.drawText("ΟΡ.:3", 650f, 320f, normal)
+        canvas.drawText(lines[3], 320f, 420f, tall)
+        canvas.drawText(lines[4], 320f, 520f, normal)
+        val input = Ocr.prepare(bitmap)
+        val run = Ocr.recognize(context, input)
+        val parsed = gr.addressai.engine.AddressParser.parse(run.text)
+        Log.i("OCRTEST", "MIXED accuracy=${score(run.text)} confidence=${run.confidence} street=${parsed.street} " +
+            "number=${parsed.number} area=${parsed.area} floor=${parsed.floor}")
+        Log.i("OCRTEST", "MIXED TEXT " + run.text.replace("\n", " | "))
+    }
+
     @Test fun exifRotationIsApplied() {
         val upright = page(40f)
         val turned = Bitmap.createBitmap(upright, 0, 0, upright.width, upright.height, Matrix().apply { postRotate(-90f) }, true)
