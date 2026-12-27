@@ -19,7 +19,7 @@ object Rows {
         for (other in group(second)) {
             val same = rows.indices.filter { overlaps(rows[it], other) }
             if (same.isEmpty()) rows.add(other)
-            else if (sure(other) > same.map { sure(rows[it]) }.average()) {
+            else if (worth(other) > same.maxOf { worth(rows[it]) }) {
                 same.asReversed().forEach { rows.removeAt(it) }
                 rows.add(other)
             }
@@ -32,6 +32,20 @@ object Rows {
     /** Average confidence per character, so stray marks weigh little. */
     fun sure(row: List<Word>): Double =
         row.sumOf { it.confidence.toDouble() * it.text.length } / row.sumOf { it.text.length }.coerceAtLeast(1)
+
+    private val fieldLabel = Regex("ΔΙΕΥ|ΠΕΡ[ΙΤ]ΟΧ")
+    private val streetAndNumber = Regex(":.*[Α-Ω]{4,} \\d{1,3}$")
+
+    /** A row showing the label we need beats a surer row without it. */
+    private fun worth(row: List<Word>): Double {
+        val line = GreekText.normalize(row.joinToString(" ") { it.text })
+        val bonus = when {
+            fieldLabel.containsMatchIn(line) -> 200
+            streetAndNumber.containsMatchIn(line) -> 100
+            else -> 0
+        }
+        return sure(row) + bonus
+    }
 
     private fun overlaps(a: List<Word>, b: List<Word>): Boolean {
         // compare only where the two rows are side by side, so tilted paper does not matter

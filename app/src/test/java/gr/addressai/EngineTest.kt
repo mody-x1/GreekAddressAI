@@ -62,7 +62,7 @@ class EngineTest {
         val r = AddressParser.parse("ΗΜΕΡΟΜΗΝΙΑ: 22/12/26\nΔΙΕΥΘ:ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ 75\nΤΗΛΕΦΩΝΟ: 6900000000\nΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΙΑ, ΟΡ.:3\nΣΥΝΟΛΟ: 16,70")
         assertEquals("ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ", r.street)
         assertEquals("75", r.number)
-        assertEquals("ΑΓ ΣΟΦΙΑ", r.area)
+        assertEquals("ΑΓΙΑ ΣΟΦΙΑ", r.area)
         assertEquals("3", r.floor)
         assertNull(r.postalCode)
     }
@@ -84,7 +84,7 @@ class EngineTest {
 
     // seen in the on-device OCR test: Ι of ΠΕΡΙΟΧΗ read as Τ
     @Test fun areaLabelMisreadByOcr() =
-        assertEquals("ΑΓ ΣΟΦΙΑ", AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 5\nΠΕΡΤΟΧΗ:ΑΓ ΣΟΦΙΑ, ΟΡ. :3").area)
+        assertEquals("ΑΓΙΑ ΣΟΦΙΑ", AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 5\nΠΕΡΤΟΧΗ:ΑΓ ΣΟΦΙΑ, ΟΡ. :3").area)
 
     @Test fun surerReadingWinsEachRow() {
         val normal = listOf(Word("ΠΤΙ", 0, 0, 100, 40, 20f), Word("ΣΥΝΟΛΟ", 0, 60, 100, 80, 90f))
@@ -102,6 +102,18 @@ class EngineTest {
         assertEquals("ΦΟΤΙΟΥ ΚΟΡΥΤΣΑ", r.street)
         assertEquals("75", r.number)
         assertTrue(Warning.LABEL_GUESS in r.warnings)
+    }
+
+    @Test fun labelledRowBeatsSurerNoise() {
+        val normal = listOf(Word("ΠΕΡΙΟΧΗ:ΑΓ", 0, 0, 100, 20, 40f), Word("ΠΤΙ", 0, 60, 100, 100, 90f))
+        val wide = listOf(Word("ΠΕΠ", 0, 0, 100, 20, 80f), Word("ΔΙΕΥΘ:ΕΡΜΟΥ", 0, 60, 100, 100, 30f))
+        assertEquals("ΠΕΡΙΟΧΗ:ΑΓ\nΔΙΕΥΘ:ΕΡΜΟΥ", Rows.text(Rows.best(normal, wide)))
+    }
+
+    @Test fun misreadNeighbourhoodIsCorrectedAndFlagged() {
+        val r = AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 5\nΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΤΑ, ΟΡ.:3")
+        assertEquals("ΑΓΙΑ ΣΟΦΙΑ", r.area)
+        assertTrue(Warning.SPELLING_GUESS in r.warnings)
     }
 
     private val good = Candidate("a", 37.94, 23.64, "Θεοδώρου Κολοκοτρώνη", "12", "185 35", listOf("Πειραιάς"))

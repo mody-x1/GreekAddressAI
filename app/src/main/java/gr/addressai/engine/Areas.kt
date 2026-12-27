@@ -1,7 +1,9 @@
 package gr.addressai.engine
 
 /** Known areas. postalPrefixes is used only to WARN, never to fill in data. */
-data class Area(val name: String, val aliases: List<String> = emptyList(), val postalPrefixes: List<String> = emptyList())
+data class Area(val name: String, val aliases: List<String> = emptyList(), val postalPrefixes: List<String> = emptyList(),
+    /** false for neighbourhoods that map services rarely name. */
+    val mustMatch: Boolean = true)
 
 object Areas {
     val all = listOf(
@@ -13,6 +15,7 @@ object Areas {
         Area("ΚΟΡΥΔΑΛΛΟΣ", listOf("ΚΟΡΥΔΑΛΛΟΥ"), listOf("181")),
         Area("ΠΕΡΑΜΑ", listOf("ΠΕΡΑΜΑΤΟΣ"), listOf("188")),
         Area("ΑΜΦΙΑΛΗ", postalPrefixes = listOf("187")),
+        Area("ΑΓΙΑ ΣΟΦΙΑ", listOf("ΑΓ ΣΟΦΙΑ", "ΑΓ. ΣΟΦΙΑ"), mustMatch = false),
         Area("ΤΑΜΠΟΥΡΙΑ"), Area("ΚΟΥΚΑΚΙ"), Area("ΚΥΨΕΛΗ"), Area("ΠΑΓΚΡΑΤΙ"), Area("ΕΞΑΡΧΕΙΑ"),
         Area("ΑΜΠΕΛΟΚΗΠΟΙ"), Area("ΠΑΤΗΣΙΑ"), Area("ΚΑΤΩ ΠΑΤΗΣΙΑ"), Area("ΑΝΩ ΠΑΤΗΣΙΑ"),
         Area("ΚΑΛΛΙΘΕΑ", postalPrefixes = listOf("176")), Area("ΝΕΑ ΣΜΥΡΝΗ", postalPrefixes = listOf("171")),
