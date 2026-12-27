@@ -49,4 +49,7 @@
     <string name="w_spelling">صُحّح اسم المنطقة تقديرياً</string>
     <string name="w_k">الاختصار Κ. يحتمل أكثر من معنى</string>
     <string name="w_numbers">يوجد أكثر من رقم. تأكد من رقم المبنى</string>
+    <string name="crop">حدد العنوان</string>
+    <string name="crop_help">حرّك طرفي الشريط حتى يبقى مضيئاً فقط من سطر ΔΙΕΥΘ إلى سطر ΠΕΡΙΟΧΗ، ثم اضغط قراءة.</string>
+    <string name="read">قراءة</string>
 </resources>

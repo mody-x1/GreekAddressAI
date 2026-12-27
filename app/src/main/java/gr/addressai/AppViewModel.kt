@@ -9,7 +9,7 @@ import androidx.lifecycle.viewModelScope
 import gr.addressai.engine.*
 import kotlinx.coroutines.*
 
-enum class Screen { HOME, INPUT, RESULT, MAP, HISTORY, SETTINGS }
+enum class Screen { HOME, CROP, INPUT, RESULT, MAP, HISTORY, SETTINGS }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -43,11 +43,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         screen = when (screen) { Screen.MAP -> Screen.RESULT; Screen.RESULT -> Screen.INPUT; else -> Screen.HOME }
     }
 
-    fun readImage(uri: Uri) {
+    var image by mutableStateOf<Uri?>(null); private set
+
+    /** A new photo: first let the user mark where the address is. */
+    fun pickImage(uri: Uri) { job?.cancel(); busy = false; error = null; image = uri; screen = Screen.CROP }
+
+    fun readImage(top: Float, bottom: Float) {
+        val uri = image ?: return
         manual(); busy = true
         job = viewModelScope.launch {
             try {
-                val (read, confidence) = withContext(Dispatchers.Default) { Ocr.read(getApplication(), uri) }
+                val (read, confidence) = withContext(Dispatchers.Default) { Ocr.read(getApplication(), uri, top, bottom) }
                 text = read
                 ocrConfidence = confidence
                 if (read.isBlank()) error = R.string.ocr_fail

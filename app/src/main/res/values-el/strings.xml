@@ -49,4 +49,7 @@
     <string name="w_spelling">Διορθώθηκε το όνομα περιοχής</string>
     <string name="w_k">Η συντομογραφία Κ. είναι αμφίσημη</string>
     <string name="w_numbers">Υπάρχουν πολλοί αριθμοί</string>
+    <string name="crop">Επιλογή διεύθυνσης</string>
+    <string name="crop_help">Σύρετε τα άκρα ώστε να μείνουν φωτεινές μόνο οι γραμμές από ΔΙΕΥΘ έως ΠΕΡΙΟΧΗ και πατήστε ανάγνωση.</string>
+    <string name="read">Ανάγνωση</string>
 </resources>

@@ -3,11 +3,14 @@ package gr.addressai
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +21,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,7 +32,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.core.os.LocaleListCompat
 import gr.addressai.engine.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -55,8 +64,8 @@ fun HomeScreen(vm: AppViewModel) {
     val context = LocalContext.current
     val photo = remember { File(context.cacheDir, "photos/capture.jpg") }
     val photoUri = remember { FileProvider.getUriForFile(context, "${context.packageName}.files", photo) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { if (it) vm.readImage(photoUri) }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::readImage) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { if (it) vm.pickImage(photoUri) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::pickImage) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Greek Address AI", style = MaterialTheme.typography.headlineLarge)
@@ -70,6 +79,34 @@ fun HomeScreen(vm: AppViewModel) {
         Wide(R.string.manual) { vm.manual() }
         OutlinedButton({ vm.screen = Screen.HISTORY }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.history)) }
         OutlinedButton({ vm.screen = Screen.SETTINGS }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings)) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CropScreen(vm: AppViewModel) = Page(vm, R.string.crop) {
+    val context = LocalContext.current
+    val uri = vm.image ?: return@Page
+    var range by remember(uri) { mutableStateOf(0f..1f) }
+    // the camera reuses one file name, so the picture is loaded again each time this screen opens
+    val bitmap by produceState<Bitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) { runCatching { Ocr.load(context, uri) }.getOrNull() }
+    }
+    Text(stringResource(R.string.crop_help))
+    RangeSlider(value = range, onValueChange = { range = it })
+    bitmap?.let { b ->
+        Box(Modifier.fillMaxWidth().aspectRatio(b.width.toFloat() / b.height)) {
+            Image(b.asImageBitmap(), null, Modifier.fillMaxSize())
+            Canvas(Modifier.fillMaxSize()) {
+                val shade = Color.Black.copy(alpha = 0.7f)
+                drawRect(shade, size = Size(size.width, size.height * range.start))
+                drawRect(shade, topLeft = Offset(0f, size.height * range.endInclusive),
+                    size = Size(size.width, size.height * (1 - range.endInclusive)))
+            }
+        }
+    } ?: LinearProgressIndicator(Modifier.fillMaxWidth())
+    Wide(R.string.read, enabled = range.endInclusive - range.start > 0.02f) {
+        vm.readImage(range.start, range.endInclusive)
     }
 }
 

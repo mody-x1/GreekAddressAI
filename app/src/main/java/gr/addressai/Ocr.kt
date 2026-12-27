@@ -11,8 +11,8 @@ import java.io.File
 
 /** On-device OCR. The image never leaves the phone. */
 object Ocr {
-    fun read(context: Context, uri: Uri): Pair<String, Int> {
-        val bitmap = load(context, uri)
+    fun read(context: Context, uri: Uri, top: Float = 0f, bottom: Float = 1f): Pair<String, Int> {
+        val bitmap = cut(load(context, uri), top, bottom)
         val tess = TessBaseAPI()
         try {
             val dir = File(context.filesDir, "tessdata").apply { mkdirs() }
@@ -52,8 +52,21 @@ object Ocr {
         return words
     }
 
+    /** Keep only the chosen horizontal band and enlarge it so small letters are readable. */
+    private fun cut(full: Bitmap, top: Float, bottom: Float): Bitmap {
+        val y = (full.height * top).toInt().coerceIn(0, full.height - 1)
+        val height = (full.height * (bottom - top)).toInt().coerceIn(1, full.height - y)
+        if (height == full.height) return full
+        val band = Bitmap.createBitmap(full, 0, y, full.width, height)
+        val scale = (2200f / band.width).coerceIn(1f, 2.5f)
+        val result = Bitmap.createScaledBitmap(band, (band.width * scale).toInt(), (band.height * scale).toInt(), true)
+        if (band !== result) band.recycle()
+        full.recycle()
+        return result
+    }
+
     /** Downscale, apply camera rotation, grayscale with more contrast. */
-    private fun load(context: Context, uri: Uri): Bitmap {
+    fun load(context: Context, uri: Uri): Bitmap {
         fun open() = requireNotNull(context.contentResolver.openInputStream(uri))
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open().use { BitmapFactory.decodeStream(it, null, bounds) }

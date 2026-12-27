@@ -24,6 +24,7 @@ class MainActivity : AppCompatActivity() {
                     Box(Modifier.safeDrawingPadding().imePadding()) {
                         when (vm.screen) {
                             Screen.HOME -> HomeScreen(vm)
+                            Screen.CROP -> CropScreen(vm)
                             Screen.INPUT -> InputScreen(vm)
                             Screen.RESULT -> ResultScreen(vm)
                             Screen.MAP -> MapScreen(vm)
