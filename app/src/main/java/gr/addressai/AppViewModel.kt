@@ -9,7 +9,7 @@ import androidx.lifecycle.viewModelScope
 import gr.addressai.engine.*
 import kotlinx.coroutines.*
 
-enum class Screen { HOME, CROP, INPUT, RESULT, MAP, HISTORY, SETTINGS }
+enum class Screen { HOME, CROP, INPUT, RESULT, MAP, HISTORY, SETTINGS, DEBUG }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)

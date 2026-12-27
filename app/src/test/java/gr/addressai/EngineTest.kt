@@ -79,6 +79,9 @@ class EngineTest {
         assertEquals("ΔΙΕΥΘ:ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ 75\nΤΗΛΕΦΩΝΟ:", text)
     }
 
+    @Test fun floorWrittenWithoutPunctuation() =
+        assertEquals("3", AddressParser.parse("ΔΙΕΥΘ ΕΡΜΟΥ 5\nΠΕΡΙΟΧΗ ΑΘΗΝΑ ΟΡ3").floor)
+
     private val good = Candidate("a", 37.94, 23.64, "Θεοδώρου Κολοκοτρώνη", "12", "185 35", listOf("Πειραιάς"))
     private val parsed = AddressParser.parse("Κολοκοτρώνη 12, 18535 Πειραιάς")
 

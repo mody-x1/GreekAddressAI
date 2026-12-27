@@ -39,7 +39,7 @@ object AddressParser {
     // A/E/Y/O may come back as Latin letters, so the patterns accept both.
     private val streetField = Regex("$START[ΔA]?[ΙI1][EΕ][YΥ]Θ(?:[YΥ]N[ΣS]H)?\\s*[.:;]+|$START[ΔA][ΙI1][EΕ][YΥ]Θ(?:[YΥ][ΝN]ΣΗ)?$END[.:;]*")
     private val areaField = Regex("$START[ΠN][EΕ][PΡ][ΙI1][OΟ][XΧ][HΗ]\\s*[.:;]*")
-    private val floorField = Regex("$START(?:[OΟ]Ρ[OΟ]Φ[OΟ]Σ|[OΟ][PΡ]\\s?[.:])\\s*[.:]*\\s*(\\d{1,2})(?!\\d)")
+    private val floorField = Regex("$START(?:[OΟ]Ρ[OΟ]Φ[OΟ]Σ|[OΟ][PΡ]\\s?[.:]|[OΟ][PΡ](?=\\s?\\d))\\s*[.:]*\\s*(\\d{1,2})(?!\\d)")
     private val receiptMarker = Regex("ΣΥΝΟΛΟ|ΗΜΕΡΟΜΗΝΙΑ|(?<!\\d)\\d{1,2}/\\d{1,2}/\\d{2,4}(?!\\d)")
 
     private fun clean(s: String) = s.replace(Regex("\\s+"), " ").trim(' ', '.', ',', ':', ';', '-', '|')

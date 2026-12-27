@@ -11,28 +11,55 @@ import java.io.File
 
 /** On-device OCR. The image never leaves the phone. */
 object Ocr {
+    const val LANGUAGE = "ell"
+
+    /** Everything one OCR run saw and produced. */
+    data class Run(
+        val input: Bitmap, val raw: String, val text: String, val confidence: Int,
+        val languages: String, val modelPath: String, val modelBytes: Long, val psm: Int
+    )
+
     fun read(context: Context, uri: Uri, top: Float = 0f, bottom: Float = 1f): Pair<String, Int> {
-        val bitmap = cut(load(context, uri), top, bottom)
+        val input = prepare(load(context, uri), top, bottom)
+        try {
+            val run = recognize(context, input)
+            return run.text to run.confidence
+        } finally {
+            input.recycle()
+        }
+    }
+
+    /** Exactly the picture the OCR engine receives. Takes over [original]. */
+    fun prepare(original: Bitmap, top: Float = 0f, bottom: Float = 1f, enhance: Boolean = true): Bitmap {
+        val band = cut(original, top, bottom)
+        if (!enhance) return band
+        val result = enhance(band)
+        band.recycle()
+        return result
+    }
+
+    fun model(context: Context) = File(context.filesDir, "tessdata/$LANGUAGE.traineddata")
+
+    fun recognize(context: Context, input: Bitmap, psm: Int = TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK): Run {
+        val out = model(context)
+        out.parentFile?.mkdirs()
+        if (!out.exists()) {
+            val part = File(out.path + ".part")
+            context.assets.open("tessdata/${out.name}").use { i -> part.outputStream().use { i.copyTo(it) } }
+            check(part.renameTo(out))
+        }
         val tess = TessBaseAPI()
         try {
-            val dir = File(context.filesDir, "tessdata").apply { mkdirs() }
-            for (name in listOf("ell.traineddata")) {
-                val out = File(dir, name)
-                if (!out.exists()) {
-                    val part = File(dir, "$name.part")
-                    context.assets.open("tessdata/$name").use { i -> part.outputStream().use { i.copyTo(it) } }
-                    check(part.renameTo(out))
-                }
-            }
             // Greek only: with English loaded too, Greek words could come out as Latin letters
-            check(tess.init(context.filesDir.absolutePath, "ell")) { "OCR init failed" }
-            tess.setImage(bitmap)
-            val plain = tess.getUTF8Text().orEmpty().trim()
-            val text = Rows.build(words(tess)).ifBlank { plain }
-            return text to tess.meanConfidence()
+            check(tess.init(context.filesDir.absolutePath, LANGUAGE)) { "OCR init failed: ${out.path} (${out.length()} bytes)" }
+            tess.pageSegMode = psm
+            tess.setImage(input)
+            val raw = tess.getUTF8Text().orEmpty().trim()
+            val text = Rows.build(words(tess)).ifBlank { raw }
+            return Run(input, raw, text, tess.meanConfidence(), tess.initLanguagesAsString.orEmpty(),
+                out.absolutePath, out.length(), psm)
         } finally {
             tess.recycle()
-            bitmap.recycle()
         }
     }
 
@@ -66,7 +93,12 @@ object Ocr {
         return result
     }
 
-    /** Downscale, apply camera rotation, grayscale with more contrast. */
+    fun orientation(context: Context, uri: Uri): Int =
+        requireNotNull(context.contentResolver.openInputStream(uri)).use {
+            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)
+        }
+
+    /** The photo as taken: downscaled and turned upright, colours untouched. */
     fun load(context: Context, uri: Uri): Bitmap {
         fun open() = requireNotNull(context.contentResolver.openInputStream(uri))
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -79,16 +111,20 @@ object Ocr {
         val degrees = open().use { ExifInterface(it).rotationDegrees }
         val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height,
             Matrix().apply { postRotate(degrees.toFloat()) }, true)
-        val result = Bitmap.createBitmap(rotated.width, rotated.height, Bitmap.Config.ARGB_8888)
+        if (rotated !== source) source.recycle()
+        return rotated
+    }
+
+    /** Grayscale with more contrast. */
+    private fun enhance(input: Bitmap): Bitmap {
+        val result = Bitmap.createBitmap(input.width, input.height, Bitmap.Config.ARGB_8888)
         val contrast = 1.4f
         val shift = 128f * (1 - contrast)
         val matrix = ColorMatrix().apply { setSaturation(0f) }
         matrix.postConcat(ColorMatrix(floatArrayOf(
             contrast, 0f, 0f, 0f, shift, 0f, contrast, 0f, 0f, shift,
             0f, 0f, contrast, 0f, shift, 0f, 0f, 0f, 1f, 0f)))
-        Canvas(result).drawBitmap(rotated, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) })
-        if (rotated !== source) source.recycle()
-        rotated.recycle()
+        Canvas(result).drawBitmap(input, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) })
         return result
     }
 }

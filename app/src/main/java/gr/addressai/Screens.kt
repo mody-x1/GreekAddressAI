@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
@@ -80,6 +81,7 @@ fun HomeScreen(vm: AppViewModel) {
         Wide(R.string.manual) { vm.manual() }
         OutlinedButton({ vm.screen = Screen.HISTORY }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.history)) }
         OutlinedButton({ vm.screen = Screen.SETTINGS }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings)) }
+        TextButton({ vm.screen = Screen.DEBUG }) { Text("OCR Debug") }
     }
 }
 
@@ -121,7 +123,8 @@ fun InputScreen(vm: AppViewModel) = Page(vm, R.string.review) {
     }
     vm.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
     OutlinedTextField(vm.text, { vm.text = it }, Modifier.fillMaxWidth(), enabled = !vm.busy,
-        placeholder = { Text(stringResource(R.string.hint)) }, minLines = 5)
+        placeholder = { Text(stringResource(R.string.hint)) }, minLines = 5,
+        textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content))
     if (vm.ocrConfidence != null) Row(Modifier.fillMaxWidth().clickable { vm.reviewed = !vm.reviewed },
         verticalAlignment = Alignment.CenterVertically) {
         Checkbox(vm.reviewed, { vm.reviewed = it })

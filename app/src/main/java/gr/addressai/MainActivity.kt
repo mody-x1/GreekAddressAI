@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
                             Screen.MAP -> MapScreen(vm)
                             Screen.HISTORY -> HistoryScreen(vm)
                             Screen.SETTINGS -> SettingsScreen(vm)
+                            Screen.DEBUG -> DebugScreen(vm)
                         }
                     }
                 }
