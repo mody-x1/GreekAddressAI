@@ -59,9 +59,9 @@ class EngineTest {
     }
 
     @Test fun deliveryReceipt() {
-        val r = AddressParser.parse("ΗΜΕΡΟΜΗΝΙΑ: 22/12/26\nΔΙΕΥΘ:ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ 75\nΤΗΛΕΦΩΝΟ: 6900000000\nΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΙΑ, ΟΡ.:3\nΣΥΝΟΛΟ: 16,70")
-        assertEquals("ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ", r.street)
-        assertEquals("75", r.number)
+        val r = AddressParser.parse("ΗΜΕΡΟΜΗΝΙΑ: 22/12/26\nΔΙΕΥΘ:ΜΕΓΑΛΟΥ ΑΛΕΞΑΝΔΡΟΥ 48\nΤΗΛΕΦΩΝΟ: 6900000000\nΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΙΑ, ΟΡ.:3\nΣΥΝΟΛΟ: 16,70")
+        assertEquals("ΜΕΓΑΛΟΥ ΑΛΕΞΑΝΔΡΟΥ", r.street)
+        assertEquals("48", r.number)
         assertEquals("ΑΓΙΑ ΣΟΦΙΑ", r.area)
         assertEquals("3", r.floor)
         assertNull(r.postalCode)
@@ -74,9 +74,9 @@ class EngineTest {
 
     @Test fun numberFarToTheRightStaysOnItsRow() {
         val text = Rows.build(listOf(
-            Word("75", 760, 92, 790, 122), Word("ΔΙΕΥΘ:ΦΩΤΙΟΥ", 340, 100, 480, 130),
-            Word("ΚΟΡΥΤΣΑ", 490, 97, 575, 127), Word("ΤΗΛΕΦΩΝΟ:", 340, 280, 450, 300)))
-        assertEquals("ΔΙΕΥΘ:ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ 75\nΤΗΛΕΦΩΝΟ:", text)
+            Word("48", 760, 92, 790, 122), Word("ΔΙΕΥΘ:ΜΕΓΑΛΟΥ", 340, 100, 480, 130),
+            Word("ΑΛΕΞΑΝΔΡΟΥ", 490, 97, 575, 127), Word("ΤΗΛΕΦΩΝΟ:", 340, 280, 450, 300)))
+        assertEquals("ΔΙΕΥΘ:ΜΕΓΑΛΟΥ ΑΛΕΞΑΝΔΡΟΥ 48\nΤΗΛΕΦΩΝΟ:", text)
     }
 
     @Test fun floorWrittenWithoutPunctuation() =
@@ -98,9 +98,9 @@ class EngineTest {
 
     // exactly as read from a real photo: the label itself is spoiled
     @Test fun spoiledAddressLabel() {
-        val r = AddressParser.parse("----- : ΜΡΥΒ:ΦΟΤΙΟΥ ΚΟΡΥΤΣΑ 75\n5 ΚΑΛΑΜΑΚΙ ΧΡΙΡΤΝΟ\nσυνΩωλΩ: 16, {0")
-        assertEquals("ΦΟΤΙΟΥ ΚΟΡΥΤΣΑ", r.street)
-        assertEquals("75", r.number)
+        val r = AddressParser.parse("----- : ΜΡΥΒ:ΜΕΓΑΛΟΥ ΑΛΕΞΑΝΔΡΟΥ 48\n5 ΚΑΛΑΜΑΚΙ ΧΡΙΡΤΝΟ\nσυνΩωλΩ: 16, {0")
+        assertEquals("ΜΕΓΑΛΟΥ ΑΛΕΞΑΝΔΡΟΥ", r.street)
+        assertEquals("48", r.number)
         assertTrue(Warning.LABEL_GUESS in r.warnings)
     }
 

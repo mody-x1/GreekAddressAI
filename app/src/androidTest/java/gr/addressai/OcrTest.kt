@@ -15,7 +15,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class OcrTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val lines = listOf("ΗΜΕΡΟΜΗΝΙΑ: 10/01/26", "ΔΙΕΥΘ:ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ        75",
+    private val lines = listOf("ΗΜΕΡΟΜΗΝΙΑ: 10/01/26", "ΔΙΕΥΘ:ΜΕΓΑΛΟΥ ΑΛΕΞΑΝΔΡΟΥ        48",
         "ΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΙΑ,      ΟΡ.:3", "ΚΑΛΑΜΑΚΙ ΧΟΙΡΙΝΟ", "ΣΥΝΟΛΟ: 16,70")
 
     private fun page(textSize: Float): Bitmap {
@@ -86,8 +86,8 @@ class OcrTest {
         val normal = paint(21f, 0.85f)
         val tall = paint(36f, 0.45f)
         canvas.drawText(lines[0], 260f, 80f, normal)
-        canvas.drawText("ΔΙΕΥΘ:ΦΩΤΙΟΥ ΚΟΡΥΤΣΑ", 260f, 150f, tall)
-        canvas.drawText("75", 750f, 150f, tall)
+        canvas.drawText("ΔΙΕΥΘ:ΜΕΓΑΛΟΥ ΑΛΕΞΑΝΔΡΟΥ", 260f, 150f, tall)
+        canvas.drawText("48", 750f, 150f, tall)
         canvas.drawText("ΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΙΑ,", 260f, 320f, normal)
         canvas.drawText("ΟΡ.:3", 650f, 320f, normal)
         canvas.drawText(lines[3], 320f, 420f, tall)
@@ -119,6 +119,16 @@ class OcrTest {
                     "number=${agreed.address.number} area=${agreed.address.area}")
             }
         }
+    }
+
+    /** One live OpenStreetMap request for a central, public street. */
+    @Test fun openStreetMapLookup() = kotlinx.coroutines.runBlocking {
+        val address = gr.addressai.engine.AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 10\nΠΕΡΙΟΧΗ:ΑΘΗΝΑ")
+        runCatching { Geo(context).search(address, "") }.onSuccess { r ->
+            val best = r.options.firstOrNull()
+            Log.i("OCRTEST", "OSM verdict=${r.verdict} fromOsm=${best?.candidate?.fromOsm} options=${r.options.size}")
+        }.onFailure { Log.i("OCRTEST", "OSM failed: $it") }
+        Unit
     }
 
     @Test fun exifRotationIsApplied() {
