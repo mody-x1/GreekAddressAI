@@ -172,7 +172,7 @@ private fun Directions(vm: AppViewModel) {
     var ask by rememberSaveable { mutableStateOf(false) }
     val place = vm.selected?.candidate ?: return
     fun go() = open(context, "https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lon}")
-    Wide(R.string.directions) { if (vm.result?.verdict == Verdict.EXACT && vm.selected?.exact == true) go() else ask = true }
+    Wide(R.string.directions) { if (vm.result?.verdict == Verdict.EXACT && vm.selected?.exact == true && place.fromOsm) go() else ask = true }
     if (ask) Confirm(R.string.confirm_title, R.string.confirm_body, { ask = false }) { go() }
 }
 
