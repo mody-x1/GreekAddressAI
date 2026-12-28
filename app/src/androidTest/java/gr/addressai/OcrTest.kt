@@ -124,9 +124,9 @@ class OcrTest {
     /** One live OpenStreetMap request for a central, public street. */
     @Test fun openStreetMapLookup() = kotlinx.coroutines.runBlocking {
         val address = gr.addressai.engine.AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 10\nΠΕΡΙΟΧΗ:ΑΘΗΝΑ")
-        runCatching { Geo(context).search(address, "") }.onSuccess { r ->
-            val best = r.options.firstOrNull()
-            Log.i("OCRTEST", "OSM verdict=${r.verdict} fromOsm=${best?.candidate?.fromOsm} options=${r.options.size}")
+        runCatching { Geo(context).overpass("10") }.onSuccess { found ->
+            val r = gr.addressai.engine.Matcher.match(address, found)
+            Log.i("OCRTEST", "OSM buildings=${found.size} verdict=${r.verdict} options=${r.options.size}")
         }.onFailure { Log.i("OCRTEST", "OSM failed: $it") }
         Unit
     }

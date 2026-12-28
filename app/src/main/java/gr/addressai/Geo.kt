@@ -48,7 +48,7 @@ class Geo(private val context: Context) {
      * Overpass API (OpenStreetMap). One small request per scan, triggered by the user. Only the
      * house number is sent; street and area are compared on the phone. Covers Attica.
      */
-    private suspend fun overpass(number: String): List<Candidate> = withContext(Dispatchers.IO) {
+    internal suspend fun overpass(number: String): List<Candidate> = withContext(Dispatchers.IO) {
         cache.getOrPut("osm|$number") {
             val safe = number.filter { it.isLetterOrDigit() }
             val box = "(37.80,23.40,38.20,24.00)"
