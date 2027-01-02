@@ -42,6 +42,7 @@ class OcrTest {
         val cases = listOf("ΜΕΓΑΛΟΥ ΑΛΕΞΑΝΔΡΟΥ" to "48", "ΦΩΤΙΟΥ ΚΟΝΤΟΓΛΟΥ" to "75", "ΕΘΝΙΚΗΣ ΑΜΥΝΗΣ" to "17")
         val wrong = mutableListOf<String>()
         var complete = 0
+        var offered = 0
         var total = 0
         for ((street, number) in cases)
             for ((tilt, paper) in listOf(0f to Color.rgb(205, 203, 198), 2.5f to Color.rgb(170, 168, 163), -3f to Color.rgb(195, 193, 188))) {
@@ -52,9 +53,12 @@ class OcrTest {
                 if (a.street.value.isNotEmpty() && a.street.value != street) wrong += "street ${a.street.value} for $street"
                 if (a.number.value.isNotEmpty() && a.number.value != number) wrong += "number ${a.number.value} for $number"
                 if (a.street.value == street && a.number.value == number) complete++
+                // filled in, or one of the two choices on the screen
+                if ((a.street.value == street || street in a.street.options) &&
+                    (a.number.value == number || number in a.number.options)) offered++
             }
-        Log.i("OCRTEST", "SUMMARY complete=$complete/$total wrong=$wrong")
+        Log.i("OCRTEST", "SUMMARY complete=$complete/$total offered=$offered/$total wrong=$wrong")
         assertTrue("filled in wrongly: $wrong", wrong.isEmpty())
-        assertTrue("only $complete of $total read completely", complete * 3 >= total * 2)
+        assertEquals("correct address offered", total, offered)
     }
 }
