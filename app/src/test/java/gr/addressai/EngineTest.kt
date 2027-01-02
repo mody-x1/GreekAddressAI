@@ -134,27 +134,36 @@ class EngineTest {
         assertNull(AddressParser.parse("ΔΙΕΥΘ:ΕΡΜΟΥ 25\nΠΕΡΙΟΧΗ:ΑΓ ΣΟΦΙΑ").city)
     }
 
-    private val good = Candidate("a", 37.94, 23.64, "Θεοδώρου Κολοκοτρώνη", "12", "185 35", listOf("Πειραιάς"))
-    private val parsed = AddressParser.parse("Κολοκοτρώνη 12, 18535 Πειραιάς")
+    private fun read(a: String, b: String) = Extraction.of(a, b)
 
-    @Test fun exactMatch() = assertEquals(Verdict.EXACT, Matcher.match(parsed, listOf(good)).verdict)
-
-    @Test fun wrongNumberIsOnlyApproximate() =
-        assertEquals(Verdict.APPROXIMATE, Matcher.match(parsed, listOf(good.copy(number = null))).verdict)
-
-    @Test fun sameStreetInAnotherTownIsRejected() = assertEquals(Verdict.NOT_FOUND,
-        Matcher.match(parsed, listOf(good.copy(postalCode = "26221", areas = listOf("Πάτρα")))).verdict)
-
-    @Test fun similarStreetIsRejected() {
-        assertEquals(Verdict.NOT_FOUND, Matcher.match(parsed, listOf(good.copy(street = "Κουντουριώτου"))).verdict)
-        assertTrue(Matcher.streetSimilarity("ΔΗΜΗΤΡΙΟΥ", "Αγίου Δημητρίου") < 0.75)
+    @Test fun sameReadingIsSure() {
+        val e = read(receipt, receipt)
+        assertTrue(e.sure)
+        assertEquals("ΕΡΜΟΥ", e.street.value)
+        assertEquals("25", e.number.value)
     }
 
-    @Test fun noAreaNeverExact() {
-        val r = Matcher.match(AddressParser.parse("Κολοκοτρώνη 12"), listOf(good))
-        assertEquals(Verdict.AMBIGUOUS, r.verdict)
+    @Test fun conflictingNumbersAreNeverChosen() {
+        val e = read(receipt, receipt.replace("25", "258"))
+        assertEquals("", e.number.value)
+        assertEquals(listOf("25", "258"), e.number.options)
+        assertFalse(e.sure)
     }
 
-    @Test fun twoExactPlacesAreAmbiguous() = assertEquals(Verdict.AMBIGUOUS,
-        Matcher.match(parsed, listOf(good, good.copy(lat = 37.95))).verdict)
+    @Test fun textWithoutAddressLabelGivesNothing() =
+        assertFalse(read("ΕΡΜΟΥ 25 ΑΘΗΝΑ", "ΚΑΛΑΜΑΚΙ 2").found)
+
+    @Test fun gibberishIsNotShown() {
+        assertNull(Extraction.cleanStreet("ΕΡ#Q~ΟΥ"))
+        assertNull(Extraction.cleanStreet("WQLF"))
+        assertEquals("ΕΡΜΟΥ", Extraction.cleanStreet("EPMOY"))
+    }
+
+    @Test fun numberOnTheRowAbove() =
+        assertEquals("48", AddressParser.receipt("48\nΔΙΕΥΘ:ΕΡΜΟΥ\nΠΕΡΙΟΧΗ:ΑΘΗΝΑ").number)
+
+    @Test fun mapsTextHasCityOnce() {
+        assertEquals("ΕΡΜΟΥ 5, ΑΓΙΑ ΣΟΦΙΑ, Πάτρα, Ελλάδα", Extraction.query("ΕΡΜΟΥ", "5", "ΑΓΙΑ ΣΟΦΙΑ", "", "Πάτρα"))
+        assertEquals("ΕΡΜΟΥ 5, ΑΘΗΝΑ, Ελλάδα", Extraction.query("ΕΡΜΟΥ", "5", "ΑΘΗΝΑ", "", "Αθήνα"))
+    }
 }

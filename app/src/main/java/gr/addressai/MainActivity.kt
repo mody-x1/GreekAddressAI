@@ -20,18 +20,9 @@ class MainActivity : AppCompatActivity() {
             MaterialTheme(colorScheme = colors) {
                 Surface(Modifier.fillMaxSize()) {
                     val vm: AppViewModel = viewModel()
-                    BackHandler(enabled = vm.screen != Screen.HOME) { vm.back() }
+                    BackHandler(enabled = vm.showResult) { vm.back() }
                     Box(Modifier.safeDrawingPadding().imePadding()) {
-                        when (vm.screen) {
-                            Screen.HOME -> HomeScreen(vm)
-                            Screen.CROP -> CropScreen(vm)
-                            Screen.INPUT -> InputScreen(vm)
-                            Screen.RESULT -> ResultScreen(vm)
-                            Screen.MAP -> MapScreen(vm)
-                            Screen.HISTORY -> HistoryScreen(vm)
-                            Screen.SETTINGS -> SettingsScreen(vm)
-                            Screen.DEBUG -> DebugScreen(vm)
-                        }
+                        if (vm.showResult) ResultScreen(vm) else HomeScreen(vm)
                     }
                 }
             }

@@ -19,22 +19,10 @@ object Ocr {
         val languages: String, val modelPath: String, val modelBytes: Long, val psm: Int
     )
 
-    fun read(context: Context, uri: Uri, top: Float = 0f, bottom: Float = 1f): Pair<String, Int> {
-        val input = prepare(load(context, uri), top, bottom)
-        try {
-            val run = recognize(context, input)
-            return run.text to run.confidence
-        } finally {
-            input.recycle()
-        }
-    }
-
-    /** Exactly the picture the OCR engine receives. Takes over [original]. */
-    fun prepare(original: Bitmap, top: Float = 0f, bottom: Float = 1f, enhance: Boolean = true): Bitmap {
-        val band = cut(original, top, bottom)
-        if (!enhance) return band
-        val result = enhance(band)
-        band.recycle()
+    /** Grayscale, higher contrast. Takes over [original]. */
+    fun prepare(original: Bitmap): Bitmap {
+        val result = enhance(original)
+        original.recycle()
         return result
     }
 
@@ -98,16 +86,6 @@ object Ocr {
             iterator.delete()
         }
         return words
-    }
-
-    /** Keep only the chosen horizontal band. */
-    private fun cut(full: Bitmap, top: Float, bottom: Float): Bitmap {
-        val y = (full.height * top).toInt().coerceIn(0, full.height - 1)
-        val height = (full.height * (bottom - top)).toInt().coerceIn(1, full.height - y)
-        if (height == full.height) return full
-        val band = Bitmap.createBitmap(full, 0, y, full.width, height)
-        full.recycle()
-        return band
     }
 
     fun orientation(context: Context, uri: Uri): Int =

@@ -66,7 +66,8 @@ object AddressParser {
                 if (at >= 0) number = words.removeAt(at)
                 street = clean(expand(words.joinToString(" "))).ifBlank { null }
                 // the number alone on the next row (slightly lower on the paper)
-                if (number == null) number = lines.getOrNull(i + 1)?.let(::clean)?.takeIf { numberToken.matches(it) }
+                if (number == null) number = listOfNotNull(lines.getOrNull(i + 1), lines.getOrNull(i - 1))
+                    .map(::clean).firstOrNull { numberToken.matches(it) }
             } else if (a != null && area == null) {
                 var rest = line.substring(a.range.last + 1).replace(floorField, " ")
                 postalRegex.find(rest)?.let {
@@ -109,8 +110,7 @@ object AddressParser {
         return s
     }
 
-    fun parse(raw: String): ParsedAddress {
-        val warnings = mutableSetOf<Warning>()
+    private fun prepare(raw: String, warnings: MutableSet<Warning>): String {
         var text = GreekText.normalize(raw)
         text = text.replace(phoneLabel, " ").replace(phone, " ")
 
@@ -122,6 +122,22 @@ object AddressParser {
                 fixed
             }
         }
+        return text
+    }
+
+    /** Reads labelled receipt fields only; any other text gives an empty address. */
+    fun receipt(raw: String): ParsedAddress {
+        val warnings = mutableSetOf<Warning>()
+        return parseReceipt(prepare(raw, warnings).lines())
+    }
+
+    fun isStreetRow(row: String) = streetField.containsMatchIn(prepare(row, mutableSetOf()))
+
+    fun isAreaRow(row: String) = areaField.containsMatchIn(prepare(row, mutableSetOf()))
+
+    fun parse(raw: String): ParsedAddress {
+        val warnings = mutableSetOf<Warning>()
+        var text = prepare(raw, warnings)
         val lines = text.lines()
         val hasStreet = streetField.containsMatchIn(text)
         val hasArea = areaField.containsMatchIn(text)

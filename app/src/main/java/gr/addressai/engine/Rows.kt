@@ -27,6 +27,8 @@ object Rows {
         return rows.sortedBy { r -> r.map { it.top }.average() }
     }
 
+    fun rows(words: List<Word>): List<List<Word>> = group(words)
+
     fun text(rows: List<List<Word>>): String = rows.joinToString("\n") { r -> r.joinToString(" ") { it.text } }
 
     /** Average confidence per character, so stray marks weigh little. */

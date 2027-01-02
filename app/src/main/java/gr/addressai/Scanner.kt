@@ -2,60 +2,41 @@ package gr.addressai
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
 import android.net.Uri
 import gr.addressai.engine.*
 
-/** One photo, two independent engines, one comparison. Retries once with a sharper picture. */
+/**
+ * PaddleOCR reads the whole photo and locates the address rows. Tesseract then reads only that
+ * strip, away from the background and the order items, as an independent second opinion.
+ */
 object Scanner {
-    data class Scan(val reading: Reading, val paddle: String, val tesseract: String)
+    /** [strip] is the part of the photo the address was read from, shown for comparison. */
+    data class Scan(val address: Extraction, val strip: Bitmap)
 
-    fun scan(context: Context, uri: Uri): Scan {
-        val original = Ocr.load(context, uri)
-        try {
-            val first = once(context, original)
-            if (first.reading.agreed) return first
-            val sharper = sharpen(original)
-            val second = once(context, sharper)
-            sharper.recycle()
-            return if (rank(second) > rank(first)) second else first
-        } finally {
-            original.recycle()
-        }
-    }
+    fun scan(context: Context, uri: Uri): Scan = read(context, Ocr.load(context, uri))
 
-    private fun rank(s: Scan) = (if (s.reading.agreed) 1000 else 0) + s.reading.address.confidence
-
-    fun once(context: Context, image: Bitmap): Scan {
-        // a failure of one engine must not stop the other; agreement is then impossible
-        val paddle = runCatching { Paddle(context).use { it.read(image) }.text }.getOrDefault("")
-        val input = Ocr.prepare(image.copy(Bitmap.Config.ARGB_8888, false))
-        val tesseract = runCatching { Ocr.recognize(context, input).text }.getOrDefault("")
+    fun read(context: Context, photo: Bitmap): Scan {
+        // a failure of one engine must not stop the other
+        val paddle = runCatching { Paddle(context).use { it.read(photo) } }.getOrNull()
+        val strip = paddle?.let { addressStrip(photo, it.words) } ?: photo
+        val input = Ocr.prepare(strip.copy(Bitmap.Config.ARGB_8888, false))
+        val second = runCatching { Ocr.recognize(context, input).text }.getOrDefault("")
         input.recycle()
-        return Scan(Consensus.combine(AddressParser.parse(paddle), AddressParser.parse(tesseract)), paddle, tesseract)
+        return Scan(Extraction.of(paddle?.text.orEmpty(), second), strip)
     }
 
-    /** Stronger contrast, then a light sharpening. Size is kept. */
-    private fun sharpen(source: Bitmap): Bitmap {
-        val w = source.width
-        val h = source.height
-        val grey = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val matrix = ColorMatrix().apply { setSaturation(0f) }
-        matrix.postConcat(ColorMatrix(floatArrayOf(
-            1.25f, 0f, 0f, 0f, -20f, 0f, 1.25f, 0f, 0f, -20f, 0f, 0f, 1.25f, 0f, -20f, 0f, 0f, 0f, 1f, 0f)))
-        Canvas(grey).drawBitmap(source, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) })
-        val pixels = IntArray(w * h).also { grey.getPixels(it, 0, w, 0, 0, w, h) }
-        val out = pixels.copyOf()
-        for (y in 1 until h - 1) for (x in 1 until w - 1) {
-            val i = y * w + x
-            val v = (2 * (pixels[i] and 255) - ((pixels[i - 1] and 255) + (pixels[i + 1] and 255) +
-                (pixels[i - w] and 255) + (pixels[i + w] and 255)) / 4).coerceIn(0, 255)
-            out[i] = (255 shl 24) or (v shl 16) or (v shl 8) or v
-        }
-        grey.setPixels(out, 0, w, 0, 0, w, h)
-        return grey
+    /** Full-width band from the ΔΙΕΥΘ row to the ΠΕΡΙΟΧΗ row, with a margin. */
+    private fun addressStrip(photo: Bitmap, words: List<Word>): Bitmap? {
+        val rows = Rows.rows(words)
+        fun line(row: List<Word>) = row.joinToString(" ") { it.text }
+        val street = rows.firstOrNull { AddressParser.isStreetRow(line(it)) } ?: return null
+        val height = street.maxOf { it.bottom } - street.minOf { it.top }
+        val area = rows.firstOrNull { AddressParser.isAreaRow(line(it)) }
+        val top = (street.minOf { it.top } - height).coerceAtLeast(0)
+        var bottom = street.maxOf { it.bottom } + height
+        if (area != null) bottom = maxOf(bottom, area.maxOf { it.bottom } + height / 2)
+        bottom = bottom.coerceAtMost(photo.height)
+        if (bottom - top < 10) return null
+        return Bitmap.createBitmap(photo, 0, top, photo.width, bottom - top)
     }
 }

@@ -12,7 +12,7 @@ import kotlin.math.*
 
 /** PaddleOCR PP-OCRv5 (mobile detector + Greek recogniser) on the phone with ONNX Runtime. */
 class Paddle(context: Context) : AutoCloseable {
-    data class Result(val text: String, val confidence: Int, val lines: Int)
+    data class Result(val text: String, val words: List<Word>)
 
     private val env = OrtEnvironment.getEnvironment()
     private val detector: OrtSession
@@ -39,8 +39,7 @@ class Paddle(context: Context) : AutoCloseable {
             val ys = listOf(quad[1], quad[3], quad[5], quad[7])
             Word(best.first.trim(), xs.min().toInt(), ys.min().toInt(), xs.max().toInt(), ys.max().toInt(), best.second * 100)
         }
-        val confidence = if (words.isEmpty()) 0 else Rows.sure(words).toInt()
-        return Result(Rows.build(words), confidence, words.size)
+        return Result(Rows.build(words), words)
     }
 
     /** NCHW, blue-green-red, as PaddleOCR was trained. */
